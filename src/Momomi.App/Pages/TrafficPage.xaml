@@ -48,28 +48,35 @@
             <Grid Grid.Column="0" Style="{StaticResource CardStyle}" Padding="16,14">
                 <StackPanel Spacing="6">
                     <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="累计上传" />
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="{x:Bind ViewModel.RangeLabel, Mode=OneWay}" />
                     <TextBlock Style="{StaticResource SubtitleTextBlockStyle}"
                                TextTrimming="CharacterEllipsis"
-                               Text="{x:Bind ViewModel.TotalUpText, Mode=OneWay}" />
+                               Text="{x:Bind ViewModel.RangeTotalText, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                               TextTrimming="CharacterEllipsis">
+                        <Run Text="日均 " />
+                        <Run Text="{x:Bind ViewModel.DailyAverageText, Mode=OneWay}" />
+                    </TextBlock>
                 </StackPanel>
             </Grid>
             <Grid Grid.Column="1" Style="{StaticResource CardStyle}" Padding="16,14">
                 <StackPanel Spacing="6">
                     <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="累计下载" />
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="区间上传" />
                     <TextBlock Style="{StaticResource SubtitleTextBlockStyle}"
                                TextTrimming="CharacterEllipsis"
-                               Text="{x:Bind ViewModel.TotalDownText, Mode=OneWay}" />
+                               Text="{x:Bind ViewModel.RangeUpText, Mode=OneWay}" />
                 </StackPanel>
             </Grid>
             <Grid Grid.Column="2" Style="{StaticResource CardStyle}" Padding="16,14">
                 <StackPanel Spacing="6">
                     <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="区间峰值速率" />
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="区间下载" />
                     <TextBlock Style="{StaticResource SubtitleTextBlockStyle}"
                                TextTrimming="CharacterEllipsis"
-                               Text="{x:Bind ViewModel.PeakText, Mode=OneWay}" />
+                               Text="{x:Bind ViewModel.RangeDownText, Mode=OneWay}" />
                 </StackPanel>
             </Grid>
         </Grid>
@@ -157,15 +164,19 @@
                             <DataTemplate>
                                 <Grid ColumnSpacing="16" Padding="16,8">
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Style="{StaticResource CaptionTextBlockStyle}" Text="时间" />
-                                    <TextBlock Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" Text="上传累计" />
-                                    <TextBlock Grid.Column="2" Style="{StaticResource CaptionTextBlockStyle}" Text="下载累计" />
-                                    <TextBlock Grid.Column="3" Style="{StaticResource CaptionTextBlockStyle}" Text="内存" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" Text="本周期上传" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource CaptionTextBlockStyle}" Text="本周期下载" />
+                                    <TextBlock Grid.Column="3" Style="{StaticResource CaptionTextBlockStyle}" Text="上传累计" />
+                                    <TextBlock Grid.Column="4" Style="{StaticResource CaptionTextBlockStyle}" Text="下载累计" />
+                                    <TextBlock Grid.Column="5" Style="{StaticResource CaptionTextBlockStyle}" Text="内存" />
                                 </Grid>
                             </DataTemplate>
                         </ListView.HeaderTemplate>
@@ -180,15 +191,23 @@
                             <DataTemplate x:DataType="vm:TrafficBucketViewModel">
                                 <Grid ColumnSpacing="16" Padding="16,6">
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="{x:Bind Label}" />
-                                    <TextBlock Grid.Column="1" Style="{StaticResource RateUpBrush}" Text="{x:Bind Up}" />
-                                    <TextBlock Grid.Column="2" Style="{StaticResource RateDownBrush}" Text="{x:Bind Down}" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource RateUpBrush}" Text="{x:Bind UpDelta}" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource RateDownBrush}" Text="{x:Bind DownDelta}" />
                                     <TextBlock Grid.Column="3"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               Text="{x:Bind Up}" />
+                                    <TextBlock Grid.Column="4"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               Text="{x:Bind Down}" />
+                                    <TextBlock Grid.Column="5"
                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                Text="{x:Bind Memory}" />
                                 </Grid>

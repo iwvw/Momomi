@@ -61,8 +61,8 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.251219" />
     <PackageReference Include="H.NotifyIcon.WinUI" Version="2.5.0-beta.3" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.4" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.7.1" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.8.0" />
     <!-- 进程图标提取需要 System.Drawing；用 NuGet 包替代 WindowsDesktop.App.WindowsForms 框架引用，
          避免为取一个图标把整个 WinForms 运行时（约 24 MB）打进发布目录。 -->
     <PackageReference Include="System.Drawing.Common" Version="10.0.14" />

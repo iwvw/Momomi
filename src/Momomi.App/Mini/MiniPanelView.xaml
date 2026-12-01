@@ -280,7 +280,6 @@
                                   VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <FlyoutBase.AttachedFlyout>
                                     <Flyout Placement="Bottom">
@@ -343,7 +342,7 @@
                                         VerticalAlignment="Center"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Stretch"
-                                        CornerRadius="4,0,0,4"
+                                        CornerRadius="4"
                                         AutomationProperties.Name="当前节点"
                                         ToolTipService.ToolTip="选择节点"
                                         Click="OpenNodeList_Click">
@@ -363,19 +362,6 @@
                                                    Foreground="{x:Bind Selected.DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}"
                                                    Text="{x:Bind Selected.DelayText, Mode=OneWay}" />
                                     </Grid>
-                                </Button>
-                                <Button Grid.Column="1"
-                                        Width="24"
-                                        Height="32"
-                                        MinWidth="0"
-                                        Padding="0"
-                                        VerticalAlignment="Center"
-                                        CornerRadius="0,4,4,0"
-                                        AutomationProperties.Name="选择节点"
-                                        ToolTipService.ToolTip="选择节点"
-                                        Click="OpenNodeList_Click">
-                                    <FontIcon Glyph="&#xE70D;" FontSize="8"
-                                              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </Button>
                             </Grid>
                         </Grid>

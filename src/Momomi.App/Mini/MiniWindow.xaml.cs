@@ -599,13 +599,12 @@ public sealed partial class MiniWindow : Window
         _windowShown = false;
         _appWindow.MoveAndResize(_targetRect);
 
-        // 面板已收起、不再渲染，摘掉活动标记。
+        // 面板已收起、不再渲染,摘掉活动标记。
         //
-        // 不立刻回收工作集：收起往往只是临时看一眼，几秒后又要打开，
-        // 立刻交还页会让下次展开重新缺页（冷启动卡顿就是这么来的）。
-        // 交给 WorkingSetTrimmer 延迟排队，期间重新打开会自动取消。
+        // 迷你面板就是托盘入口:收起往往只是临时看一眼、几秒后又要打开。
+        // 清掉它的热页正是「每次唤起都卡」的来源,只要托盘入口存活,
+        // WorkingSetTrimmer 整体不回收工作集,这里也就不再安排回收。
         WorkingSetTrimmer.EndActivity(ActivitySources.MiniWindow);
-        WorkingSetTrimmer.ScheduleTrim("迷你面板收起");
     }
 
     private void OpenFullPanel()

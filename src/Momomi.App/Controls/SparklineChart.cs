@@ -203,6 +203,13 @@ public sealed partial class SparklineChart : UserControl
 
         _current = Values ?? Array.Empty<double>();
 
+        // NaN / Infinity 进入 Polyline.Points 会让 XAML 原生渲染直接崩溃（0xC000027B），
+        // 且托管层捕获不到。上游算错一次就整个程序挂掉，所以这里统一兜底成 0。
+        if (_current.Any(v => double.IsNaN(v) || double.IsInfinity(v)))
+        {
+            _current = _current.Select(v => double.IsNaN(v) || double.IsInfinity(v) ? 0d : v).ToArray();
+        }
+
         var axisBrush = ThemeBrush("TextFillColorTertiaryBrush", Microsoft.UI.Colors.Gray);
         var gridBrush = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(0x24, 0x80, 0x80, 0x80));
 

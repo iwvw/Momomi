@@ -14,7 +14,13 @@ public sealed partial class TrafficBucketViewModel
     public string Down { get; }
     public string Memory { get; }
 
-    public TrafficBucketViewModel(TrafficMinute record)
+    /// <summary>本周期上传增量（相邻两条累计值之差）。</summary>
+    public string UpDelta { get; }
+
+    /// <summary>本周期下载增量。</summary>
+    public string DownDelta { get; }
+
+    public TrafficBucketViewModel(TrafficMinute record, long upDelta, long downDelta, bool restarted = false)
     {
         if (DateTimeOffset.TryParse(record.Bucket, out var ts))
         {
@@ -29,6 +35,11 @@ public sealed partial class TrafficBucketViewModel
         Up = Format.Bytes(record.Up);
         Down = Format.Bytes(record.Down);
         Memory = Format.Bytes(record.Memory);
+
+        // 内核重启后累计值归零，这一分钟的用量无法还原，标成「—」而不是 0 B，
+        // 否则会被误读成「这段时间没跑流量」。
+        UpDelta = restarted ? "—" : Format.Bytes(upDelta);
+        DownDelta = restarted ? "—" : Format.Bytes(downDelta);
     }
 }
 
@@ -39,6 +50,12 @@ public sealed partial class TrafficViewModel : ObservableObject
 
     /// <summary>历史列表每页条数。</summary>
     private const int PageSize = 120;
+
+    /// <summary>
+    /// 相邻两条记录间隔超过这个秒数即视为「断档」（应用未运行、内核停止等）。
+    /// 正常落库是每分钟一条，允许少量抖动，超过 3 分钟就认为中间有缺失。
+    /// </summary>
+    private const double GapSeconds = 180;
 
     private readonly List<TrafficMinute> _allRecords = new();
 
@@ -68,11 +85,25 @@ public sealed partial class TrafficViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusText { get; set; } = "";
 
+    /// <summary>区间内实际上传用量（相邻分钟差值求和，不是内核累计值）。</summary>
     [ObservableProperty]
-    public partial string TotalUpText { get; set; } = "0 B";
+    public partial string RangeUpText { get; set; } = "0 B";
 
+    /// <summary>区间内实际下载用量。</summary>
     [ObservableProperty]
-    public partial string TotalDownText { get; set; } = "0 B";
+    public partial string RangeDownText { get; set; } = "0 B";
+
+    /// <summary>区间内上下行合计用量。</summary>
+    [ObservableProperty]
+    public partial string RangeTotalText { get; set; } = "0 B";
+
+    /// <summary>区间日均用量（合计 / 实际覆盖天数）。</summary>
+    [ObservableProperty]
+    public partial string DailyAverageText { get; set; } = "—";
+
+    /// <summary>区间标签，如「近 6 小时」。</summary>
+    [ObservableProperty]
+    public partial string RangeLabel { get; set; } = "";
 
     [ObservableProperty]
     public partial string PeakText { get; set; } = "0 B/s";
@@ -136,6 +167,7 @@ public sealed partial class TrafficViewModel : ObservableObject
                 if (version != _loadVersion) return;
                 _allRecords.Clear();
                 _allRecords.AddRange(records);
+                BuildDeltas(records);
 
                 UpPoints = computed.UpPoints;
                 DownPoints = computed.DownPoints;
@@ -146,10 +178,20 @@ public sealed partial class TrafficViewModel : ObservableObject
                 MaxRate = computed.MaxRate;
                 MaxMemory = computed.MaxMemory;
 
-                TotalUpText = Format.Bytes(computed.SumUp);
-                TotalDownText = Format.Bytes(computed.SumDown);
+                RangeUpText = Format.Bytes(computed.SumUp);
+                RangeDownText = Format.Bytes(computed.SumDown);
+                RangeTotalText = Format.Bytes(computed.SumUp + computed.SumDown);
+                DailyAverageText = computed.SpanHours > 0
+                    ? Format.Bytes((long)((computed.SumUp + computed.SumDown) / (computed.SpanHours / 24)))
+                    : "—";
+                RangeLabel = SelectedRangeIndex switch
+                {
+                    1 => "近 24 小时",
+                    2 => "近 7 天",
+                    3 => "近 30 天",
+                    _ => "近 6 小时",
+                };
                 PeakText = $"{Format.Rate((long)computed.MaxRate)}";
-
                 PageCount = Math.Max(1, (int)Math.Ceiling(records.Count / (double)PageSize));
                 CurrentPage = 1;
 
@@ -173,13 +215,79 @@ public sealed partial class TrafficViewModel : ObservableObject
 
     partial void OnCurrentPageChanged(int value) => ApplyPage();
 
-    /// <summary>把当前页的数据填充进 Items（新→旧，第 1 页为最近数据）。</summary>
+    private long[] _upDeltas = Array.Empty<long>();
+    private long[] _downDeltas = Array.Empty<long>();
+
+    /// <summary>该记录是否处在内核重启点（累计值归零，增量无法还原）。</summary>
+    private bool[] _restarted = Array.Empty<bool>();
+
+    /// <summary>
+    /// 预计算每条记录的周期增量。
+    ///
+    /// 表里存的是内核自启动以来的累计值，「这一分钟用了多少」= 相邻两条之差。
+    /// records 是降序（索引 0 最新），所以第 i 条的增量 = records[i] − records[i+1]：
+    /// 用较新那条减去较旧那条，差额归属于**较新**的那个时间点。
+    /// 最后一条（时间最早）没有更早的参照，增量记 0。
+    ///
+    /// 差值为负说明内核重启过（累计值从 0 重新累加），这段真实用量已无法还原，
+    /// 按 0 处理并把该点标为重启，避免出现负数或被误当成"这一分钟用了 0 字节"。
+    /// </summary>
+    private void BuildDeltas(IReadOnlyList<TrafficMinute> records)
+    {
+        var n = records.Count;
+        _upDeltas = new long[n];
+        _downDeltas = new long[n];
+        _restarted = new bool[n];
+        for (var i = 0; i < n; i++)
+        {
+            if (i + 1 >= n) continue;
+            var newer = records[i];
+            var older = records[i + 1];
+
+            var up = newer.Up - older.Up;
+            var down = newer.Down - older.Down;
+
+            // 任一为负即视为内核重启后的重新计数。
+            if (up < 0 || down < 0)
+            {
+                _restarted[i] = true;
+                _upDeltas[i] = Math.Max(0, up);
+                _downDeltas[i] = Math.Max(0, down);
+                continue;
+            }
+
+            _upDeltas[i] = up;
+            _downDeltas[i] = down;
+        }
+    }
+
+    /// <summary>
+    /// 把当前页的数据填充进 Items。
+    ///
+    /// 按时间**升序**排列（早→晚）：累计值自上而下递增，符合「累计」的直觉。
+    /// 第 1 页取数据最旧的一批，翻页向后看更近的时间。
+    /// </summary>
     private void ApplyPage()
     {
         Items.Clear();
+
+        // 增量数组与 _allRecords 必须等长：加载中途（或清空后）被调用时直接跳过，
+        // 否则按索引取增量会越界，异常抛到 UI 线程就是一次崩溃。
+        if (_upDeltas.Length != _allRecords.Count || _downDeltas.Length != _allRecords.Count
+            || _restarted.Length != _allRecords.Count)
+        {
+            return;
+        }
+
+        // _allRecords 是降序（新→旧），倒着取就得到升序（旧→新）。
+        var total = _allRecords.Count;
         var start = (CurrentPage - 1) * PageSize;
-        foreach (var r in _allRecords.Skip(start).Take(PageSize))
-            Items.Add(new TrafficBucketViewModel(r));
+        var end = Math.Min(total, start + PageSize);
+        for (var k = start; k < end; k++)
+        {
+            var i = total - 1 - k;
+            Items.Add(new TrafficBucketViewModel(_allRecords[i], _upDeltas[i], _downDeltas[i], _restarted[i]));
+        }
 
         OnPropertyChanged(nameof(CanGoPrev));
         OnPropertyChanged(nameof(CanGoNext));
@@ -196,24 +304,43 @@ public sealed partial class TrafficViewModel : ObservableObject
         long prevUp = 0, prevDown = 0;
         var first = true;
         long sumUp = 0, sumDown = 0;
+        DateTimeOffset prevTime = default;
 
         for (var i = records.Count - 1; i >= 0; i--)
         {
             var r = records[i];
-            // 历史表存的是累计总量,相邻两分钟的差值是「每分钟字节数」;
-            // 图表与峰值都按 /s 展示,序列换算成每秒,避免读数被放大 60 倍。
+            var time = DateTimeOffset.TryParse(r.Bucket, out var ts) ? ts : DateTimeOffset.Now;
+
+            // 历史表存的是累计总量，相邻两条之差才是这段区间的用量。
             var upDeltaBytes = first ? 0 : Math.Max(0, r.Up - prevUp);
             var downDeltaBytes = first ? 0 : Math.Max(0, r.Down - prevDown);
+
+            // 折算成每秒时必须用「真实间隔」，不能写死 60 秒：
+            // 应用没运行的那些分钟不会落库，两条记录之间可能隔了几小时，
+            // 差值是几小时的流量。按 60 秒折算会把它们压成一分钟，
+            // 于是图上炸出一个几百 MB/s 的假峰值（区间峰值也被它带偏）。
+            // 注意：同一分钟可能有重复 bucket，间隔会是 0，除零得到 NaN，
+            // 而 NaN 进入 Polyline.Points 会让 XAML 原生渲染崩溃，必须挡住。
+            var isFirst = first;
+            var seconds = isFirst ? 0d : Math.Max(1d, (time - prevTime).TotalSeconds);
+
+            // 超过 GapSeconds 视为断档：这段流量仍计入总量，但不进速率曲线，
+            // 否则断档处会出现一根与真实速率无关的尖峰。
+            var isGap = !isFirst && seconds > GapSeconds;
+
             prevUp = r.Up;
             prevDown = r.Down;
+            prevTime = time;
             first = false;
 
             sumUp += upDeltaBytes;
             sumDown += downDeltaBytes;
-            upSeries.Add(upDeltaBytes / 60.0);
-            downSeries.Add(downDeltaBytes / 60.0);
+
+            // 首条没有参照，速率直接记 0（不能走除法，否则 0/0 = NaN）。
+            upSeries.Add(isFirst || isGap ? 0 : upDeltaBytes / seconds);
+            downSeries.Add(isFirst || isGap ? 0 : downDeltaBytes / seconds);
             memorySeries.Add(r.Memory);
-            times.Add(DateTimeOffset.TryParse(r.Bucket, out var ts) ? ts : DateTimeOffset.Now);
+            times.Add(time);
         }
 
         var seriesPoints = Math.Min(upSeries.Count, 180);
@@ -225,8 +352,14 @@ public sealed partial class TrafficViewModel : ObservableObject
         var maxRate = Math.Max(upPoints.DefaultIfEmpty(0).Max(), downPoints.DefaultIfEmpty(0).Max());
         var maxMemory = memoryPoints.DefaultIfEmpty(0).Max();
 
+        // 实际覆盖时长：首末记录的时间差。用于把区间总用量换算成日均，
+        // 避免刚运行几十分钟就按整天摊薄。
+        var spanHours = times.Count >= 2
+            ? Math.Max(1.0 / 60, (times[^1] - times[0]).TotalHours)
+            : 0;
+
         return new TrafficComputation(
-            upPoints, downPoints, memoryPoints, rateLabels, maxRate, maxMemory, sumUp, sumDown);
+            upPoints, downPoints, memoryPoints, rateLabels, maxRate, maxMemory, sumUp, sumDown, spanHours);
     }
 
     private sealed record TrafficComputation(
@@ -237,7 +370,8 @@ public sealed partial class TrafficViewModel : ObservableObject
         double MaxRate,
         double MaxMemory,
         long SumUp,
-        long SumDown);
+        long SumDown,
+        double SpanHours);
 
     [RelayCommand]
     private void NextPage()

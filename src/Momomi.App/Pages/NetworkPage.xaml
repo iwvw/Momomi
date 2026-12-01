@@ -21,6 +21,7 @@
                              Subtitle="{x:Bind ViewModel.StatusText, Mode=OneWay}">
             <controls:PageHeader.Actions>
                 <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Command="{x:Bind ViewModel.LoadTopologyCommand}" Content="刷新链路" />
                     <Button Command="{x:Bind ViewModel.CheckExitIpCommand}" Content="检查出口 IP" />
                     <Button Command="{x:Bind ViewModel.TestAllCommand}" Content="全部测延迟" />
                 </StackPanel>
@@ -28,94 +29,240 @@
         </controls:PageHeader>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                      Padding="36,0,36,24">
-            <Border>
-            <StackPanel Spacing="12" MaxWidth="{StaticResource PageContentMaxWidth}">
+                      Padding="36,0,36,0">
+            <StackPanel Spacing="12" Padding="0,0,0,24"
+                        MaxWidth="{StaticResource PageContentMaxWidth}">
 
-                <!-- 出口 IP 卡片 -->
-                <Grid Style="{StaticResource CardStyle}" Padding="16,14">
-                    <StackPanel Spacing="8">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="当前出口 IP" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <ProgressRing Width="16" Height="16"
-                                              IsActive="{x:Bind ViewModel.IsCheckingExit, Mode=OneWay}"
-                                              Visibility="{x:Bind ViewModel.IsCheckingExit, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
-                                <Button Style="{StaticResource IconButtonStyle}" Width="28" Height="28"
-                                        AutomationProperties.Name="复制 IP"
-                                        ToolTipService.ToolTip="复制 IP"
-                                        Click="CopyIp_Click"
-                                        Visibility="{x:Bind ViewModel.HasExitIp, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                                    <FontIcon FontSize="12" Glyph="&#xE8C8;" />
-                                </Button>
-                            </StackPanel>
-                        </Grid>
-                        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind ViewModel.ExitIp, Mode=OneWay}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <Image Width="20" Height="15" VerticalAlignment="Center"
-                                   Source="{x:Bind ViewModel.ExitFlag, Mode=OneWay, Converter={StaticResource SvgImageSource}}" />
+                <!-- 上排：代理链路拓扑 + 出口 IP -->
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" MinWidth="360" />
+                        <ColumnDefinition Width="*" MinWidth="240" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 链路拓扑：每个选择器组一行，组 → 当前节点 -->
+                    <Grid Grid.Column="0" Style="{StaticResource CardStyle}" Padding="16,14">
+                        <StackPanel Spacing="10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}" Text="代理链路" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Text="入口 → 策略组 → 出口节点" />
+                            </Grid>
+
+                            <!-- 有组时显示拓扑 -->
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.Topology}"
+                                          Visibility="{x:Bind ViewModel.HasTopology, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TopologyNodeViewModel">
+                                        <!-- 列宽固定：所有行严格对齐，连接线宽度一致 -->
+                                        <Grid ColumnSpacing="10" Padding="0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="140" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="200" />
+                                                <ColumnDefinition Width="56" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- 左：策略组名 + 类型 -->
+                                            <StackPanel Grid.Column="0" Spacing="1"
+                                                        VerticalAlignment="Center">
+                                                <controls:ProxyNameView NameText="{x:Bind GroupName}"
+                                                                        TextSize="13"
+                                                                        IsSemiBold="True"
+                                                                        VerticalAlignment="Center" />
+                                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
+                                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Text="{x:Bind TypeLabel}" />
+                                            </StackPanel>
+
+                                            <!-- 中：连接线 -->
+                                            <Grid Grid.Column="1" VerticalAlignment="Center" Height="16">
+                                                <Rectangle Height="1" VerticalAlignment="Center"
+                                                           Fill="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                                <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                          FontSize="9"
+                                                          Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                          Glyph="&#xE76C;" />
+                                            </Grid>
+
+                                            <!-- 右：当前节点名 -->
+                                            <controls:ProxyNameView Grid.Column="2"
+                                                                    NameText="{x:Bind Current, Mode=OneWay}"
+                                                                    TextSize="13"
+                                                                    VerticalAlignment="Center" />
+
+                                            <!-- 最右：延迟 -->
+                                            <TextBlock Grid.Column="3"
+                                                       VerticalAlignment="Center"
+                                                       TextAlignment="Right"
+                                                       FontSize="12"
+                                                       Foreground="{x:Bind DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}"
+                                                       Text="{x:Bind DelayText, Mode=OneWay}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- 无组时提示 -->
                             <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       VerticalAlignment="Center"
-                                       Text="{x:Bind ViewModel.ExitCountry, Mode=OneWay}" />
+                                       Text="内核未运行，暂无链路信息"
+                                       Visibility="{x:Bind ViewModel.HasTopology, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}" />
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
+
+                    <!-- 出口 IP -->
+                    <Grid Grid.Column="1" Style="{StaticResource CardStyle}" Padding="16,14">
+                        <StackPanel Spacing="8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="当前出口 IP" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <ProgressRing Width="16" Height="16"
+                                                  IsActive="{x:Bind ViewModel.IsCheckingExit, Mode=OneWay}"
+                                                  Visibility="{x:Bind ViewModel.IsCheckingExit, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Style="{StaticResource IconButtonStyle}" Width="28" Height="28"
+                                            AutomationProperties.Name="复制 IP"
+                                            ToolTipService.ToolTip="复制 IP"
+                                            Click="CopyIp_Click"
+                                            Visibility="{x:Bind ViewModel.HasExitIp, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                                        <FontIcon FontSize="12" Glyph="&#xE8C8;" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}"
+                                       TextTrimming="CharacterEllipsis"
+                                       Text="{x:Bind ViewModel.ExitIp, Mode=OneWay}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Image Width="20" Height="15" VerticalAlignment="Center"
+                                       Source="{x:Bind ViewModel.ExitFlag, Mode=OneWay, Converter={StaticResource SvgImageSource}}" />
+                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           VerticalAlignment="Center"
+                                           Text="{x:Bind ViewModel.ExitCountry, Mode=OneWay}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
                 </Grid>
 
-                <!-- 延迟测试 -->
+                <!-- 站点延迟检测 + 自定义站点 -->
                 <Grid Style="{StaticResource CardStyle}" Padding="16,14">
-                    <StackPanel Spacing="8">
+                    <StackPanel Spacing="10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock VerticalAlignment="Center"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}" Text="网络延迟" />
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" Text="站点延迟" />
                             <ProgressRing Grid.Column="1" Width="18" Height="18"
                                           IsActive="{x:Bind ViewModel.IsTestingAll, Mode=OneWay}"
                                           Visibility="{x:Bind ViewModel.IsTestingAll, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                         </Grid>
-                        <ItemsControl ItemsSource="{x:Bind ViewModel.Targets}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <ItemsWrapGrid Orientation="Horizontal"
-                                                   MaximumRowsOrColumns="2" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
+
+                        <!-- 自定义站点输入 -->
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" VerticalAlignment="Center"
+                                     PlaceholderText="输入域名或网址，回车添加检测"
+                                     Text="{x:Bind ViewModel.CustomSiteInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="CustomSite_KeyDown" />
+                            <Button Grid.Column="1" VerticalAlignment="Center"
+                                    Command="{x:Bind ViewModel.AddCustomSiteCommand}"
+                                    Content="添加" />
+                        </Grid>
+
+                        <!-- 目标列表：卡片网格，等分三列自适应宽度 -->
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Targets}"
+                                       HorizontalAlignment="Stretch">
+                            <ItemsRepeater.Layout>
+                                <UniformGridLayout MinItemWidth="200"
+                                                   MinItemHeight="52"
+                                                   MinRowSpacing="8"
+                                                   MinColumnSpacing="8"
+                                                   ItemsStretch="Fill"
+                                                   ItemsJustification="Start" />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
                                 <DataTemplate x:DataType="vm:LatencyTargetViewModel">
-                                    <Grid ColumnSpacing="10" MinWidth="230" Padding="4,8">
+                                    <Grid Style="{StaticResource LatencyTileStyle}">
                                         <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" VerticalAlignment="Center"
-                                                   FontSize="13"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Text="{x:Bind Name}" />
-                                        <ProgressRing Grid.Column="1" Width="12" Height="12"
+
+                                        <!-- 左：状态圆点，按延迟档位着色 -->
+                                        <Ellipse Grid.Column="0" Width="8" Height="8"
+                                                 Margin="0,0,10,0"
+                                                 VerticalAlignment="Center"
+                                                 Fill="{x:Bind DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}" />
+
+                                        <!-- 中：站点名 + 域名 -->
+                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock FontSize="13"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Text="{x:Bind Name}"
+                                                       ToolTipService.ToolTip="{x:Bind Url}" />
+                                            <TextBlock FontSize="11"
+                                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Text="{x:Bind Host}" />
+                                        </StackPanel>
+
+                                        <ProgressRing Grid.Column="2" Width="12" Height="12"
+                                                      Margin="8,0,0,0"
+                                                      VerticalAlignment="Center"
                                                       IsActive="{x:Bind IsTesting, Mode=OneWay}"
                                                       Visibility="{x:Bind IsTesting, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
-                                        <TextBlock Grid.Column="2" VerticalAlignment="Center"
+
+                                        <!-- 右：延迟值 -->
+                                        <TextBlock Grid.Column="3" MinWidth="62"
+                                                   Margin="10,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   TextAlignment="Right"
                                                    FontSize="13" FontWeight="SemiBold"
+                                                   Foreground="{x:Bind DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}"
                                                    Text="{x:Bind LatencyText, Mode=OneWay}" />
+
+                                        <!-- 自定义站点可移除 -->
+                                        <Button Grid.Column="3"
+                                                Style="{StaticResource IconButtonStyle}"
+                                                Width="20" Height="20"
+                                                Margin="0,-10,-6,0"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                AutomationProperties.Name="移除该站点"
+                                                ToolTipService.ToolTip="移除该站点"
+                                                Tag="{x:Bind}"
+                                                Click="RemoveSite_Click"
+                                                Visibility="{x:Bind IsCustom, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
+                                            <FontIcon FontSize="9" Glyph="&#xE711;" />
+                                        </Button>
                                     </Grid>
                                 </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
                     </StackPanel>
                 </Grid>
             </StackPanel>
-            </Border>
         </ScrollViewer>
     </Grid>
 </Page>

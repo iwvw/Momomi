@@ -7,7 +7,7 @@ using Momomi.Core.Services;
 
 namespace Momomi.App.ViewModels;
 
-public sealed partial class RuleRowViewModel
+public sealed partial class RuleRowViewModel : ObservableObject
 {
     public int Index { get; }
     public string Type { get; }
@@ -21,8 +21,23 @@ public sealed partial class RuleRowViewModel
     /// <summary>是否有命中计数（用于显示 Chip）。</summary>
     public bool HasHit => HitCount is not null;
 
-    /// <summary>最近命中时间（内核 size 为累计次数，不提供时间；此字段为将来扩展保留）。</summary>
-    public bool IsDisabled { get; set; }
+    /// <summary>是否已在本次会话临时禁用该规则（重载配置后恢复）。</summary>
+    [ObservableProperty]
+    public partial bool IsDisabled { get; set; }
+
+    /// <summary>禁用态图标：已禁用显示"恢复"，否则显示"禁用"。</summary>
+    public string DisableGlyph => IsDisabled ? "\uE777" : "\uE711";
+
+    /// <summary>禁用态提示文本。</summary>
+    public string DisableTooltip => IsDisabled
+        ? "已临时禁用，点击恢复（重载配置后自动恢复）"
+        : "临时禁用（仅当前会话，重载配置后恢复）";
+
+    partial void OnIsDisabledChanged(bool value)
+    {
+        OnPropertyChanged(nameof(DisableGlyph));
+        OnPropertyChanged(nameof(DisableTooltip));
+    }
 
     public RuleRowViewModel(RuleItem item)
     {

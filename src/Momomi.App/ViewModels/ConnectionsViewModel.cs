@@ -99,6 +99,13 @@ public sealed partial class ConnectionRowViewModel : ObservableObject
     public long DownloadBytes { get; private set; }
     public double DurationSeconds { get; private set; }
 
+    /// <summary>实时速率（字节/秒），仅用于「按速度」排序。</summary>
+    public long UpRateBytes { get; private set; }
+    public long DownRateBytes { get; private set; }
+
+    /// <summary>上下行速率之和，作为「按速度」的排序键。</summary>
+    public long SpeedBytes => UpRateBytes + DownRateBytes;
+
     public ConnectionRowViewModel(ConnectionItem item)
     {
         Id = item.Id;
@@ -141,9 +148,17 @@ public sealed partial class ConnectionRowViewModel : ObservableObject
 
     public void SetRate(long upBytes, long downBytes)
     {
+        UpRateBytes = upBytes;
+        DownRateBytes = downBytes;
         UpRate = upBytes > 0 ? $"↑ {Format.Rate(upBytes)}" : "";
         DownRate = downBytes > 0 ? $"↓ {Format.Rate(downBytes)}" : "";
+        OnPropertyChanged(nameof(UpRateText));
+        OnPropertyChanged(nameof(DownRateText));
     }
+
+    /// <summary>表格视图的速率列：只显示数值，箭头由表头说明，避免与卡片视图重复占宽。</summary>
+    public string UpRateText => UpRateBytes > 0 ? Format.Rate(UpRateBytes) : "";
+    public string DownRateText => DownRateBytes > 0 ? Format.Rate(DownRateBytes) : "";
 }
 
 public sealed partial class ConnectionsViewModel : ObservableObject
@@ -183,20 +198,36 @@ public sealed partial class ConnectionsViewModel : ObservableObject
     {
         new("process", "进程", true),
         new("host", "主机", true),
-        new("network", "网络", false),
-        new("rule", "规则", false),
+        new("network", "网络", true),
+        new("rule", "规则", true),
         new("upload", "上传", true),
         new("download", "下载", true),
+        new("upRate", "上行速率", true),
+        new("downRate", "下行速率", true),
         new("duration", "时长", true),
     };
 
     public string ViewGlyph => IsTableView ? "\uE8A1" : "\uE8B5";
     public string ViewText => IsTableView ? "表格" : "卡片";
 
+    /// <summary>卡片/表格分段控件的选中索引：0=卡片，1=表格。</summary>
+    public int ViewIndex
+    {
+        get => IsTableView ? 1 : 0;
+        set
+        {
+            var table = value == 1;
+            if (IsTableView == table) return;
+            IsTableView = table;
+            OnPropertyChanged();
+        }
+    }
+
     partial void OnIsTableViewChanged(bool value)
     {
         OnPropertyChanged(nameof(ViewGlyph));
         OnPropertyChanged(nameof(ViewText));
+        OnPropertyChanged(nameof(ViewIndex));
     }
 
     /// <summary>排行视图开关：true 时顶部显示流量排行，列表联动过滤。</summary>
@@ -350,6 +381,19 @@ public sealed partial class ConnectionsViewModel : ObservableObject
     public string RealtimeText => IsPaused ? "已暂停" : "实时";
     public string RealtimeGlyph => IsPaused ? "\uE768" : "\uE769";
 
+    /// <summary>实时/暂停分段控件的选中索引：0=实时，1=暂停。</summary>
+    public int RealtimeIndex
+    {
+        get => IsPaused ? 1 : 0;
+        set
+        {
+            var paused = value == 1;
+            if (IsPaused == paused) return;
+            IsPaused = paused;
+            OnPropertyChanged();
+        }
+    }
+
     public string SortGlyph => SortDescending ? "\uE74B" : "\uE74A";
 
     /// <summary>表格表头排序指示：当前排序列显示升降箭头，其余为空。</summary>
@@ -370,6 +414,7 @@ public sealed partial class ConnectionsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(RealtimeText));
         OnPropertyChanged(nameof(RealtimeGlyph));
+        OnPropertyChanged(nameof(RealtimeIndex));
         if (!value) RenderNow();
     }
 
@@ -469,7 +514,8 @@ public sealed partial class ConnectionsViewModel : ObservableObject
         var sortChanged = SortDescending != _lastSortDescending
             || !string.Equals(SortBy, _lastSortBy, StringComparison.Ordinal);
         var valueSort = string.Equals(SortBy, "upload", StringComparison.Ordinal)
-            || string.Equals(SortBy, "download", StringComparison.Ordinal);
+            || string.Equals(SortBy, "download", StringComparison.Ordinal)
+            || string.Equals(SortBy, "speed", StringComparison.Ordinal);
         var membersChanged = !SameSequence(rows, _prevInput);
 
         if (!_hasSorted || sortChanged || membersChanged || valueSort)
@@ -575,6 +621,9 @@ public sealed partial class ConnectionsViewModel : ObservableObject
             "download" => SortDescending
                 ? rows.OrderByDescending(r => r.DownloadBytes)
                 : rows.OrderBy(r => r.DownloadBytes),
+            "speed" => SortDescending
+                ? rows.OrderByDescending(r => r.SpeedBytes)
+                : rows.OrderBy(r => r.SpeedBytes),
             "process" => SortDescending
                 ? rows.OrderByDescending(r => r.Process, StringComparer.OrdinalIgnoreCase)
                 : rows.OrderBy(r => r.Process, StringComparer.OrdinalIgnoreCase),

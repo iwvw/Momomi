@@ -369,14 +369,22 @@ internal sealed class TrayIconService : IDisposable
     private void UpdateIcon(string file)
     {
         if (_icon is null || file == _lastIconFile) return;
+
+        // 不用 IconSource：H.NotifyIcon 的 OnIconSourceChanged 是 async void，
+        // 内部 await ToIconAsync() 失败会被静默吞掉，图标就永久停在旧的那张，
+        // 而且 _lastIconFile 已经更新，后续 UpdateState 全被缓存挡掉、不再重试。
+        // 这里自己同步解码成 Icon 交给 Icon 属性，失败时保持标记不变以便下次重试。
         try
         {
-            _icon.IconSource = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(
-                new Uri($"ms-appx:///Assets/{file}"));
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets", file);
+            // 不 using：Icon 属性 setter 内部会对旧值 Dispose，所有权要交给它。
+            using var stream = File.OpenRead(path);
+            _icon.Icon = new System.Drawing.Icon(stream);
             _lastIconFile = file;
         }
-        catch
+        catch (Exception ex)
         {
+            global::Momomi.App.App.WriteLog($"切换托盘图标失败（{file}）：{ex.Message}");
         }
     }
 

@@ -129,7 +129,23 @@ public sealed partial class MainWindow : Window
     // ---- 顶栏「可更新」胶囊 ----
 
     /// <summary>订阅更新状态广播，并按需显示顶栏胶囊。</summary>
-    private void OnCoreStateForTray(object? sender, Momomi.Core.Services.CoreStateChanged e) => Dispatch(UpdateTrayState);
+    private void OnCoreStateForTray(object? sender, Momomi.Core.Services.CoreStateChanged e)
+    {
+        Dispatch(UpdateTrayState);
+
+        // 内核状态变化往往伴随系统代理被改写（停内核时关、起来后恢复）。
+        // 关与恢复之间有个真空窗口，若图标恰好在这个窗口刷新就会停在「无代理」上，
+        // 而恢复动作本身不发信号，图标再也不会被纠正。
+        // 这里在状态变更后补一次延迟刷新，把窗口关闭后的真实状态补上。
+        if (e.State is Momomi.Core.Services.CoreState.Running)
+        {
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                await Task.Delay(1500).ConfigureAwait(true);
+                UpdateTrayState();
+            });
+        }
+    }
 
     private void OnSwitchesChangedForTray(object? sender, EventArgs e) => Dispatch(UpdateTrayState);
 
@@ -1043,25 +1059,17 @@ public sealed partial class MainWindow : Window
         AppWindow.Hide();
         ViewModels.AppSignals.RaiseMainWindowVisibility(false);
 
-        // 释放主界面页面的可视化树，然后把工作集交还系统。
-        //
-        // 这里必须调 EmptyWorkingSet：ReleasePageContent 后面的 GC.Collect
-        // 只回收托管对象，而常驻内存的大头是 WinUI/D3D 的原生页
-        // （交换链、着色器缓存、字形纹理），GC 完全碰不到它们。
-        // 不主动剥出去，任务管理器里那几十上百兆会一直挂着。
+        // 释放主界面页面的可视化树,再把能交还的内存交还系统。
         WorkingSetTrimmer.EndActivity(ActivitySources.MainWindow);
         ReleasePageContent();
 
-        // 立即回收，不排队也不看内存压力。
+        // 主窗口隐藏时仍释放页面树并压缩托管堆:那批页面对象确实用不上了。
         //
-        // 主窗口隐藏意味着用户已经把它收进托盘、较长一段时间不会再看，
-        // 那批原生页确实用不上了。这一点与迷你面板不同——面板收起往往
-        // 只是临时瞄一眼，几秒后又要打开，立刻交还反而让下次展开重新缺页。
-        //
-        // 稍等一拍再修剪：Hide() 之后 XAML 还要跑完收起动画、释放交换链，
-        // 立刻清工作集会和那批释放操作抢同一批页。
-        // 页面树已置空，压缩托管堆不会造成可见停顿，
-        // 还能把 ReleasePageContent 掉下的页面一起还回去。
+        // 但不再强制 EmptyWorkingSet:托盘入口(迷你面板)与主窗口共用同一批
+        // 原生页(交换链、着色器缓存、字形纹理),清工作集会把迷你面板的热页
+        // 一起剥走,下次点托盘唤起就得重新缺页。WorkingSetTrimmer 在托盘入口
+        // 存活期间会跳过回收,这里走一次 CompactAndTrim 只做 GC 压缩,
+        // 清出的托管页照样交还系统。
         _ = DispatcherQueue.TryEnqueue(async () =>
         {
             await Task.Delay(1200).ConfigureAwait(true);
@@ -1155,6 +1163,8 @@ public sealed partial class MainWindow : Window
         if (_miniWindow is not null || _miniWindowReleased) return;
         var mini = new MiniWindow();
         _miniWindow = mini;
+        // 迷你面板就是托盘入口:它活着期间不清工作集,否则每次点托盘都要重新缺页。
+        WorkingSetTrimmer.SetKeepWarm(true);
         // 窗口可能在主题切换之后才创建（预热、托盘点击），继承当前主题。
         var theme = global::Momomi.App.App.CurrentTheme;
         if (!string.Equals(theme, "default", StringComparison.OrdinalIgnoreCase))
@@ -1281,6 +1291,7 @@ public sealed partial class MainWindow : Window
     {
         _forceExit = true;
         _miniWindowReleased = true;
+        WorkingSetTrimmer.SetKeepWarm(false);
         _miniWindow?.ForceClose();
         _miniWindow = null;
         _tray?.Dispose();

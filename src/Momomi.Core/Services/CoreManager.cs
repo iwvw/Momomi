@@ -582,14 +582,44 @@ public sealed class CoreManager : ICoreManager
     }
 
     /// <summary>
+    /// 为「重启」而停内核：保留指向本机的系统代理，避免关掉再写回来的真空窗口。
+    /// 仅 <see cref="ApplyConfigAsync"/> 这类马上要 StartAsync 的场景使用。
+    /// </summary>
+    private async Task StopForRestartAsync(CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_state == CoreState.Stopped) return;
+            SetState(CoreState.Stopping, _version, null);
+            await CleanupLockedAsync(ct, keepSystemProxy: true).ConfigureAwait(false);
+            SetState(CoreState.Stopped, null, null);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
     /// 停内核并清理相关资源。<b>调用方必须已持有 <see cref="_gate"/></b>，
     /// 这样 StartAsync 的失败分支可以复用它而不重入锁。
     /// </summary>
-    private async Task CleanupLockedAsync(CancellationToken ct)
+    /// <param name="keepSystemProxy">
+    /// 是否为"马上还要起来"的重启场景。为 true 时<b>不关</b>指向本机的系统代理：
+    /// 关掉再写回来中间有个真空窗口（实测约 1 秒），这期间托盘刷新就会把图标
+    /// 掉成"无代理"，而代理恢复后没有任何事件会再刷一次图标。
+    /// 只有用户主动停止内核时才关——那时端口确实不会再监听。
+    /// </param>
+    private async Task CleanupLockedAsync(CancellationToken ct, bool keepSystemProxy = false)
     {
         // 内核一停，指向本机混合端口的系统代理就会让主机断网，因此同步关闭。
         // 记录原状态，供随后的 StartAsync（重启场景）恢复。
-        _restoreSystemProxyAfterStart = TryDisableOwnSystemProxy();
+        // 重启场景直接跳过：见 keepSystemProxy 的说明。
+        if (!keepSystemProxy)
+            _restoreSystemProxyAfterStart = TryDisableOwnSystemProxy();
+        else
+            _restoreSystemProxyAfterStart = false;
 
         lock (_streamGate) StopStreamsLocked();
 
@@ -719,7 +749,7 @@ public sealed class CoreManager : ICoreManager
             await _restartGate.WaitAsync(timeout.Token).ConfigureAwait(false);
             try
             {
-                await StopAsync(timeout.Token).ConfigureAwait(false);
+                await StopForRestartAsync(timeout.Token).ConfigureAwait(false);
                 if (await StartAsync(timeout.Token).ConfigureAwait(false))
                 {
                     Log("[CoreManager] 内核已重启，新配置生效。");
@@ -748,7 +778,7 @@ public sealed class CoreManager : ICoreManager
 
     public async Task<bool> RestartAsync(CancellationToken ct = default)
     {
-        await StopAsync(ct).ConfigureAwait(false);
+        await StopForRestartAsync(ct).ConfigureAwait(false);
         return await StartAsync(ct).ConfigureAwait(false);
     }
 

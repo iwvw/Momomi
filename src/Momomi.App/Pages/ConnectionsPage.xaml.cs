@@ -48,11 +48,11 @@ public sealed partial class ConnectionsPage : Page, IPageLifecycle
             {
                 "upload" => 1,
                 "download" => 2,
-                "process" => 3,
-                "host" => 4,
+                "speed" => 3,
+                "process" => 4,
+                "host" => 5,
                 _ => 0,
             };
-            RealtimeButton.IsChecked = !ViewModel.IsPaused;
         }
         finally
         {
@@ -67,8 +67,9 @@ public sealed partial class ConnectionsPage : Page, IPageLifecycle
         {
             1 => "upload",
             2 => "download",
-            3 => "process",
-            4 => "host",
+            3 => "speed",
+            4 => "process",
+            5 => "host",
             _ => "duration",
         };
     }
@@ -82,40 +83,10 @@ public sealed partial class ConnectionsPage : Page, IPageLifecycle
         ViewModel.ToggleSortCommand.Execute(field);
     }
 
-    private void Realtime_Click(object sender, RoutedEventArgs e)
+    private void Row_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (sender is not ToggleButton button) return;
-        ViewModel.IsPaused = button.IsChecked != true;
-    }
-
-    private void ToggleView_Click(object sender, RoutedEventArgs e)
-        => ViewModel.IsTableView = !ViewModel.IsTableView;
-
-    private void Columns_Click(object sender, RoutedEventArgs e)
-    {
-        // 同步列可见性到菜单勾选状态。
-        foreach (var item in ViewModel.Columns)
-        {
-            var menuItem = item.Key switch
-            {
-                "process" => ColProcess,
-                "host" => ColHost,
-                "network" => ColNetwork,
-                "rule" => ColRule,
-                "upload" => ColUpload,
-                "download" => ColDownload,
-                _ => ColDuration,
-            };
-            menuItem.IsChecked = item.IsVisible;
-        }
-    }
-
-    private void Column_Toggle(object sender, RoutedEventArgs e)
-    {
-        if (sender is not ToggleMenuFlyoutItem item || item.Tag is not string key) return;
-        var column = ViewModel.Columns.FirstOrDefault(c => c.Key == key);
-        if (column is null) return;
-        column.IsVisible = item.IsChecked;
+        if (e.ClickedItem is not ConnectionRowViewModel row) return;
+        _ = ShowDetailsAsync(row);
     }
 
     private void Details_Click(object sender, RoutedEventArgs e)

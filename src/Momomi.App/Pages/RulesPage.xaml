@@ -105,15 +105,13 @@
                                        Visibility="{x:Bind HasHit, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"
                                        Text="{x:Bind Size}" />
                             <ToggleButton Grid.Column="5"
-                                           Width="28" Height="28"
-                                           MinWidth="0" Padding="0"
-                                           HorizontalAlignment="Left"
-                                           VerticalAlignment="Center"
+                                           Style="{StaticResource RuleDisableButtonStyle}"
+                                           IsChecked="{x:Bind IsDisabled, Mode=TwoWay}"
                                            Tag="{x:Bind}"
                                            Click="Disable_Click"
                                            AutomationProperties.Name="临时禁用"
-                                           ToolTipService.ToolTip="临时禁用（仅当前会话，重载配置后恢复）">
-                                <FontIcon FontSize="12" Glyph="&#xE74A;" />
+                                           ToolTipService.ToolTip="{x:Bind DisableTooltip, Mode=OneWay}">
+                                <FontIcon FontSize="11" Glyph="{x:Bind DisableGlyph, Mode=OneWay}" />
                             </ToggleButton>
                         </Grid>
                     </DataTemplate>

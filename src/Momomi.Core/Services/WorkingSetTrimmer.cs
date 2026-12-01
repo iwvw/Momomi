@@ -80,6 +80,26 @@ public static class WorkingSetTrimmer
     private static bool _hasTrimmed;
 
     /// <summary>
+    /// 是否保留托盘入口(迷你面板)的热页。
+    ///
+    /// 托盘入口与主窗口共用同一批原生页(交换链、着色器缓存、字形纹理)。
+    /// 只要托盘入口还活着,<c>EmptyWorkingSet</c> 就会把它的热页一起剥走,
+    /// 下次点托盘唤起必须从页文件重新缺页——这正是「冷唤起卡顿」。
+    /// 所以此时跳过工作集回收,把用户下一个动作要用的那部分页保住;
+    /// 主窗口的内存仍通过释放页面树 + GC 交还。
+    ///
+    /// 代价:托盘常驻时工作集不再压到个位数,而是停在托盘入口的热页规模。
+    /// 这是「省几十兆」与「点一下立刻弹出」之间的取舍,当前选择后者。
+    /// </summary>
+    private static bool _keepWarm;
+
+    /// <summary>打开/关闭「保留托盘入口热页」。托盘入口创建时打开,退出时关闭。</summary>
+    public static void SetKeepWarm(bool keep)
+    {
+        lock (Gate) _keepWarm = keep;
+    }
+
+    /// <summary>
     /// 当前是否有界面正在渲染。
     ///
     /// 用来源集合而不是单个 bool：主窗口、迷你面板、托盘菜单会互相独立地
@@ -167,6 +187,9 @@ public static class WorkingSetTrimmer
     {
         lock (Gate)
         {
+            // 托盘入口还活着就不动工作集:保住它的热页比省几十兆更值。
+            if (_keepWarm) return false;
+
             if (!force)
             {
                 if (HasRecentActivity()) return false;
