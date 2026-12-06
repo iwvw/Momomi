@@ -134,12 +134,6 @@ public sealed partial class MiniPanelView : UserControl
         SolidBackdrop.Visibility = solid ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    public async Task InitializeAsync()
-    {
-        await ViewModel.LoadModeAsync();
-        SyncModeBar();
-    }
-
     /// <summary>面板每次显示时重新拉取模式与开关状态，保证与主窗口一致。</summary>
     public async Task RefreshOnShowAsync()
     {

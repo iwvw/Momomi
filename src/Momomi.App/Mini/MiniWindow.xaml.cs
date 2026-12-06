@@ -106,8 +106,11 @@ public sealed partial class MiniWindow : Window
         Panel.PointerEntered += (_, _) => OnPointerEntered();
         Panel.PointerExited += (_, _) => OnPointerExited();
 
-        _ = InitializeAsync();
+        _preloadTask = InitializeAsync();
     }
+
+    /// <summary>构造时启动的预加载任务；预热要等它完成后再离屏渲染。</summary>
+    private Task? _preloadTask;
 
     private void OnPointerEntered()
     {
@@ -189,9 +192,19 @@ public sealed partial class MiniWindow : Window
 
     private async Task InitializeAsync()
     {
-        ApplyBackdropStyle(await ReadBackdropStyleAsync());
-        SetAutoHideSeconds(await ReadAutoHideSecondsAsync());
-        await Panel.InitializeAsync();
+        try
+        {
+            ApplyBackdropStyle(await ReadBackdropStyleAsync());
+            SetAutoHideSeconds(await ReadAutoHideSecondsAsync());
+            // 预热期就把模式/开关/订阅/代理组拉齐并完成一次布局：首次滑入时面板已是
+            // 完整内容，而不是滑完再"长"出来，也不会有构建列表的排版压在动画上。
+            await Panel.RefreshOnShowAsync();
+            Panel.UpdateLayout();
+        }
+        catch (Exception ex)
+        {
+            global::Momomi.App.App.WriteLog($"迷你面板预加载失败：{ex}");
+        }
     }
 
     /// <summary>读取「鼠标离开后自动收起」的秒数，0 表示关闭。</summary>
@@ -362,6 +375,23 @@ public sealed partial class MiniWindow : Window
     }
 
     public bool IsVisible => _wantVisible;
+
+    /// <summary>
+    /// 预热：等预加载完成后再离屏渲染一帧。
+    ///
+    /// 必须排在预加载之后：预加载把代理组填进列表，预热那一帧才会连节点名一起
+    /// 光栅化进字形缓存。反过来先预热则渲染的是一棵空树，首次滑入时节点名仍要现排。
+    /// </summary>
+    public async Task WarmUpAfterPreloadAsync()
+    {
+        if (_preloadTask is not null)
+        {
+            try { await _preloadTask.ConfigureAwait(true); } catch { }
+        }
+
+        if (_windowShown || _forceClose) return;
+        try { WarmUp(); } catch { }
+    }
 
     /// <summary>
     /// 预热：在屏幕外把面板渲染一帧，让 D3D 管线、字形缓存、

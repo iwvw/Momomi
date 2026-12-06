@@ -1118,7 +1118,9 @@ public sealed partial class MainWindow : Window
         }
 
         _miniWindow.ToggleVisible(monitor);
-        UpdateTrayState();
+        // 托盘菜单/ToolTip 的状态刷新要读设置、写 XAML，排在动画首帧之后再执行，
+        // 否则这段同步工作会把滑入动画的第一帧推后，观感就是"点了要等一下才动"。
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateTrayState);
     }
 
     public void ShowMiniPanel()
@@ -1139,7 +1141,7 @@ public sealed partial class MainWindow : Window
         }
 
         _miniWindow.Show(monitor);
-        UpdateTrayState();
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateTrayState);
     }
 
     /// <summary>
@@ -1182,11 +1184,12 @@ public sealed partial class MainWindow : Window
 
         // 只创建还不够：第一次展开仍要建交换链、编译着色器、光栅化字形，
         // 工作集被回收过之后这些都要从页文件读回来。
-        // 在屏幕外先渲染一帧，把首帧代价提前付掉。
+        // 在屏幕外先渲染一帧，把首帧代价提前付掉。预热排在预加载之后，
+        // 这样那一帧渲染的是已有内容的树，节点名的字形缓存也一并建好。
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             if (_miniWindow is null || _forceExit) return;
-            try { mini.WarmUp(); } catch { }
+            try { _ = mini.WarmUpAfterPreloadAsync(); } catch { }
         });
     }
 
