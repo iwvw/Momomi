@@ -11,6 +11,7 @@ public sealed partial class MiniPanelView : UserControl
     public MiniPanelViewModel ViewModel { get; }
 
     public event EventHandler? OpenFullRequested;
+    public event EventHandler? UpdateRequested;
     public event EventHandler? CollapseRequested;
 
     private bool _modeLoading;
@@ -49,7 +50,54 @@ public sealed partial class MiniPanelView : UserControl
             PointerCanceledEvent,
             new PointerEventHandler(OnRootPointerCanceled),
             handledEventsToo: true);
+
+        AppSignals.AppUpdateAvailableChanged += OnAppUpdateChanged;
+        ApplyUpdateNotice(AppSignals.AppUpdateAvailable);
     }
+
+    private static readonly Microsoft.UI.Xaml.Media.SolidColorBrush ReadyPillBrush =
+        new(Windows.UI.Color.FromArgb(0xFF, 0x10, 0x7C, 0x10));
+
+    private void OnAppUpdateChanged(object? sender, AppUpdateNotice? notice)
+        => DispatcherQueue.TryEnqueue(() => ApplyUpdateNotice(notice));
+
+    private void ApplyUpdateNotice(AppUpdateNotice? notice)
+    {
+        if (notice is null)
+        {
+            MiniUpdatePill.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (notice.IsReadyToInstall)
+        {
+            MiniUpdatePillSurface.Background = ReadyPillBrush;
+            MiniUpdatePillText.Text = "重启更新";
+            ToolTipService.SetToolTip(MiniUpdatePill, $"v{notice.Version} 已下载就绪，点击重启更新");
+        }
+        else if (notice.DownloadProgress is { } p)
+        {
+            MiniUpdatePillSurface.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+            MiniUpdatePillText.Text = $"{p * 100:0}%";
+            ToolTipService.SetToolTip(MiniUpdatePill, $"正在下载 v{notice.Version}");
+        }
+        else
+        {
+            MiniUpdatePillSurface.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+            MiniUpdatePillText.Text = $"v{notice.Version}";
+            ToolTipService.SetToolTip(MiniUpdatePill, $"发现新版本 v{notice.Version}，点击更新");
+        }
+
+        MiniUpdatePill.Visibility = Visibility.Visible;
+    }
+
+    public void DetachSignals()
+    {
+        AppSignals.AppUpdateAvailableChanged -= OnAppUpdateChanged;
+    }
+
+    private void MiniUpdatePill_Click(object sender, RoutedEventArgs e)
+        => UpdateRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>拖拽手势开始（位移已超过阈值，进入拖拽）。</summary>
     public event EventHandler? DragGestureStarted;

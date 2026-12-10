@@ -434,57 +434,66 @@
                     </controls:SettingsExpander.HeaderIcon>
                     <controls:SettingsExpander.Items>
                     <controls:SettingsCard Description="{x:Bind ViewModel.AppStatusText, Mode=OneWay}" Header="应用版本">
-                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <TextBlock VerticalAlignment="Center"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       Text="{x:Bind ViewModel.AppVersion, Mode=OneWay}" />
-                            <ProgressRing Width="16" Height="16"
-                                          IsActive="{x:Bind ViewModel.IsAppBusy, Mode=OneWay}"
-                                          Visibility="{x:Bind ViewModel.IsAppBusy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
-                            <Button MinWidth="0" Padding="10,4"
-                                    Command="{x:Bind ViewModel.CheckAppCommand}"
-                                    Content="检查更新" />
-                            <Button MinWidth="0" Padding="10,4"
-                                    Style="{StaticResource AccentButtonStyle}"
-                                    Command="{x:Bind ViewModel.UpdateAppCommand}"
-                                    Content="{x:Bind ViewModel.UpdateAppButtonText, Mode=OneWay}" />
-                        </StackPanel>
-                    </controls:SettingsCard>
-
-                    <controls:SettingsCard Description="从 iwvw/Momomi 官方 Release 获取" Header="应用最新版本">
-                        <StackPanel Spacing="6" MinWidth="240">
-                            <TextBlock HorizontalAlignment="Right"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       Text="{x:Bind ViewModel.LatestAppVersion, Mode=OneWay}" />
-                            <ProgressBar Maximum="100"
+                        <StackPanel Spacing="6" HorizontalAlignment="Right">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                <TextBlock VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Text="{x:Bind ViewModel.AppVersion, Mode=OneWay}" />
+                                <ProgressRing Width="16" Height="16"
+                                              IsActive="{x:Bind ViewModel.IsAppBusy, Mode=OneWay}"
+                                              Visibility="{x:Bind ViewModel.IsAppBusy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                <Button MinWidth="0" Padding="10,4"
+                                        Command="{x:Bind ViewModel.CheckAppCommand}"
+                                        Content="检查更新" />
+                                <Button MinWidth="0" Padding="10,4"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Visibility="{x:Bind ViewModel.AppHasUpdate, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                                        Command="{x:Bind ViewModel.UpdateAppCommand}"
+                                        Content="{x:Bind ViewModel.UpdateAppButtonText, Mode=OneWay}" />
+                            </StackPanel>
+                            <ProgressBar Width="240"
+                                         Maximum="100"
                                          Value="{x:Bind ViewModel.AppProgress, Mode=OneWay}"
                                          Visibility="{x:Bind ViewModel.AppProgressVisible, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
                     </controls:SettingsCard>
 
-                    <controls:SettingsCard Description="启动后在后台检查 GitHub 发布，发现新版本会在上方提示"
+                    <controls:SettingsCard Description="跳过后不再自动提示该版本，手动检查仍会显示"
+                                           Header="已跳过版本"
+                                           Visibility="{x:Bind ViewModel.HasSkippedVersion, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="{x:Bind ViewModel.SkippedAppVersionText, Mode=OneWay}" />
+                            <Button MinWidth="0" Padding="10,4"
+                                    Command="{x:Bind ViewModel.ClearSkippedVersionCommand}"
+                                    Content="恢复提示" />
+                        </StackPanel>
+                    </controls:SettingsCard>
+
+                    <controls:SettingsCard Description="在后台定期检查 GitHub Releases，发现新版本时提醒"
                                            Header="自动检查应用更新">
                         <ToggleSwitch MinWidth="0"
                                       OnContent="" OffContent=""
                                       IsOn="{x:Bind ViewModel.AutoCheckAppUpdate, Mode=TwoWay}" />
                     </controls:SettingsCard>
 
-                    <controls:SettingsCard Description="程序启动后立即检查一次；关掉则只在后台按间隔检查"
+                    <controls:SettingsCard Description="程序启动后自动检查一次（断网时会自动短暂重试）"
                                            Header="启动时检查">
                         <ToggleSwitch MinWidth="0"
                                       OnContent="" OffContent=""
                                       IsOn="{x:Bind ViewModel.UpdateCheckOnStartup, Mode=TwoWay}" />
                     </controls:SettingsCard>
 
-                    <controls:SettingsCard Description="发现新版本后直接下载安装并重启，不再询问。代理会短暂中断"
-                                           Header="自动下载并安装">
+                    <controls:SettingsCard Description="发现新版本后在后台静默下载，就绪后提示重启，不打断当前代理连接"
+                                           Header="后台自动下载">
                         <ToggleSwitch MinWidth="0"
                                       OnContent="" OffContent=""
                                       IsOn="{x:Bind ViewModel.UpdateAutoInstall, Mode=TwoWay}" />
                     </controls:SettingsCard>
 
-                    <controls:SettingsCard Description="只在顶栏胶囊与这里显示结果，不弹托盘通知"
-                                           Header="不显示通知">
+                    <controls:SettingsCard Description="只在顶栏胶囊、迷你面板与此处显示，不弹托盘气泡"
+                                           Header="静默提示（不弹系统通知）">
                         <ToggleSwitch MinWidth="0"
                                       OnContent="" OffContent=""
                                       IsOn="{x:Bind ViewModel.UpdateSuppressNotifications, Mode=TwoWay}" />
@@ -497,21 +506,6 @@
                                   VerticalAlignment="Center"
                                   ItemsSource="{x:Bind ViewModel.UpdateIntervalOptions}"
                                   SelectedItem="{x:Bind ViewModel.UpdateIntervalHours, Mode=TwoWay}" />
-                    </controls:SettingsCard>
-
-                    <controls:SettingsCard Description="跳过后不再提示该版本；手动检查仍会显示"
-                                           Header="跳过此版本">
-                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <TextBlock VerticalAlignment="Center"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       Text="{x:Bind ViewModel.SkippedAppVersionText, Mode=OneWay}" />
-                            <Button MinWidth="0" Padding="10,4"
-                                    Command="{x:Bind ViewModel.SkipCurrentVersionCommand}"
-                                    Content="跳过" />
-                            <Button MinWidth="0" Padding="10,4"
-                                    Command="{x:Bind ViewModel.ClearSkippedVersionCommand}"
-                                    Content="恢复提示" />
-                        </StackPanel>
                     </controls:SettingsCard>
 
                     <controls:SettingsCard Description="{x:Bind ViewModel.KernelStatusText, Mode=OneWay}" Header="内核版本">

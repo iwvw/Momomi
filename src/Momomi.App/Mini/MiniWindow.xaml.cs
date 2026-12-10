@@ -97,6 +97,7 @@ public sealed partial class MiniWindow : Window
         _appWindow.Closing += OnClosing;
 
         Panel.OpenFullRequested += (_, _) => OpenFullPanel();
+        Panel.UpdateRequested += (_, _) => OnUpdateRequested();
         Panel.CollapseRequested += (_, _) => Hide();
         Panel.DragGestureStarted += (_, _) => OnDragStarted();
         Panel.DragGestureMoved += (_, _) => OnDragMoved();
@@ -377,6 +378,7 @@ public sealed partial class MiniWindow : Window
         // 标记就会永远留着，导致工作集回收彻底失效。
         WorkingSetTrimmer.EndActivity(ActivitySources.MiniWindow);
 
+        Panel.DetachSignals();
         Panel.ViewModel.Dispose();
         _slider.Dispose();
         // 解挂子类化，避免窗口销毁后仍留着指向托管委托的原生入口。
@@ -713,6 +715,24 @@ public sealed partial class MiniWindow : Window
     {
         Hide();
         global::Momomi.App.App.Main?.ShowAndActivate();
+    }
+
+    private void OnUpdateRequested()
+    {
+        var notice = ViewModels.AppSignals.AppUpdateAvailable;
+        if (notice is null) return;
+
+        Hide();
+        if (notice.IsReadyToInstall)
+        {
+            global::Momomi.App.App.Main?.ExitForUpdate();
+            return;
+        }
+
+        var main = global::Momomi.App.App.Main;
+        if (main is null) return;
+        main.ShowAndActivate();
+        _ = main.ShowUpdateDialogAsync();
     }
 
     // ---- 下拉关闭手势：按住空白处往下拖，跟手移动；超阈值下滑收起并关闭，否则回弹 ----

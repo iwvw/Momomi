@@ -50,9 +50,11 @@ public static class AppSignals
     }
 }
 
-/// <summary>可更新版本的通知信息（顶栏与设置页展示用）。</summary>
+/// <summary>可更新版本的通知信息（顶栏、迷你面板与设置页展示用）。</summary>
 public sealed record AppUpdateNotice(
     string Version,
     string? Notes = null,
-    string? ReleaseUrl = null);
+    string? ReleaseUrl = null,
+    bool IsReadyToInstall = false,
+    double? DownloadProgress = null);
 

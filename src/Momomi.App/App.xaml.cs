@@ -450,6 +450,7 @@ public partial class App : Application
                     info.LatestVersion!, info.Notes, info.ReleaseUrl));
             };
             coordinator.AutoInstallStarting += info => Main?.NotifyAutoUpdateStarting(info);
+            coordinator.AutoDownloadReady += (info, notify) => Main?.NotifyUpdateReadyToInstall(info, notify);
             coordinator.AutoInstallFailed += info => Main?.NotifyAutoUpdateFailed(info);
             Updates = coordinator;
             coordinator.Start();

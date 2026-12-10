@@ -87,6 +87,34 @@
                        VerticalAlignment="Center"
                        Style="{StaticResource BodyStrongTextBlockStyle}"
                        Text="Momomi" />
+            <Button x:Name="MiniUpdatePill"
+                    Grid.Column="2"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Padding="0"
+                    MinHeight="0"
+                    MinWidth="0"
+                    Height="20"
+                    Visibility="Collapsed"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="MiniUpdatePill_Click"
+                    ToolTipService.ToolTip="发现新版本，点击更新">
+                <Grid x:Name="MiniUpdatePillSurface"
+                      Height="20"
+                      CornerRadius="10"
+                      Padding="7,0"
+                      Background="{ThemeResource AccentFillColorDefaultBrush}">
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <Ellipse Width="5" Height="5" VerticalAlignment="Center" Fill="White" />
+                        <TextBlock x:Name="MiniUpdatePillText"
+                                   VerticalAlignment="Center"
+                                   FontSize="10"
+                                   Foreground="White"
+                                   Text="可更新" />
+                    </StackPanel>
+                </Grid>
+            </Button>
             <Grid Grid.Column="3" Width="28" Height="28" VerticalAlignment="Center">
                 <ProgressRing Width="16" Height="16"
                               HorizontalAlignment="Center" VerticalAlignment="Center"

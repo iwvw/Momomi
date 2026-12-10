@@ -147,7 +147,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnAppHasUpdateChanged(bool value) => OnPropertyChanged(nameof(UpdateAppButtonText));
 
-    public string UpdateAppButtonText => AppHasUpdate ? "一键更新" : "更新";
+    public string UpdateAppButtonText =>
+        AppSignals.AppUpdateAvailable?.IsReadyToInstall == true
+            ? "重启以更新"
+            : (AppHasUpdate ? "立即更新" : "更新");
 
     [ObservableProperty]
     public partial bool SilentStart { get; set; }
@@ -1345,13 +1348,20 @@ public sealed partial class SettingsViewModel : ObservableObject
         var main = global::Momomi.App.App.Main;
         if (main is null) return;
 
+        if (AppSignals.AppUpdateAvailable?.IsReadyToInstall == true)
+        {
+            AppStatusText = "正在重启更新…";
+            main.ExitForUpdate();
+            return;
+        }
+
         IsAppBusy = true;
         AppProgress = 0;
         AppProgressVisible = true;
         AppStatusText = "正在下载更新…";
         try
         {
-            var progress = new Progress<double>(p => AppProgress = p);
+            var progress = new Progress<double>(p => AppProgress = p * 100);
             var info = await _host.AppUpdate.PrepareUpdateAsync(progress);
             if (info.Error is not null)
             {
@@ -1376,11 +1386,38 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private void ApplyCachedAppUpdate()
     {
+        var notice = AppSignals.AppUpdateAvailable;
         var info = global::Momomi.Core.Services.AppUpdateService.LastResult;
+        if (notice is not null)
+        {
+            LatestAppVersion = notice.Version;
+            AppHasUpdate = true;
+            OnPropertyChanged(nameof(UpdateAppButtonText));
+            if (notice.IsReadyToInstall)
+            {
+                AppStatusText = $"v{notice.Version} 已下载并校验完成，随时可重启安装";
+                AppProgressVisible = false;
+                return;
+            }
+            if (notice.DownloadProgress is { } p)
+            {
+                AppStatusText = $"正在后台下载 v{notice.Version}… {p * 100:0}%";
+                AppProgress = p * 100;
+                AppProgressVisible = true;
+                return;
+            }
+            AppStatusText = $"发现新版本 v{notice.Version}";
+            AppProgressVisible = false;
+            return;
+        }
+
         if (info is null) return;
         LatestAppVersion = info.LatestVersion ?? "—";
         AppHasUpdate = info.HasUpdate;
+        OnPropertyChanged(nameof(UpdateAppButtonText));
         if (info.Error is not null) AppStatusText = $"检查失败：{info.Error}";
+        else if (info.HasUpdate && !string.IsNullOrEmpty(info.LatestVersion)) AppStatusText = $"发现新版本 v{info.LatestVersion}";
+        else AppStatusText = "已是最新版本";
     }
 
     [ObservableProperty]

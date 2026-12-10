@@ -70,7 +70,8 @@
                             VerticalContentAlignment="Center"
                             Click="UpdatePill_Click"
                             ToolTipService.ToolTip="发现新版本，点击更新">
-                        <Grid Height="22" CornerRadius="11"
+                        <Grid x:Name="UpdatePillSurface"
+                              Height="22" CornerRadius="11"
                               Padding="9,0"
                               HorizontalAlignment="Left"
                               VerticalAlignment="Center"

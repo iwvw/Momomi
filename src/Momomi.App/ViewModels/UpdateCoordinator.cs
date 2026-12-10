@@ -34,6 +34,9 @@ public sealed class UpdateCoordinator : IDisposable
     /// <summary>检查完成但没有更新时触发（UI 线程，仅手动检查）。</summary>
     public event Action? UpToDate;
 
+    /// <summary>自动下载并校验完成、已就绪等待重启时触发（UI 线程）。第二个参数表示是否弹托盘通知。</summary>
+    public event Action<AppUpdateInfo, bool>? AutoDownloadReady;
+
     /// <summary>自动安装即将开始（UI 线程）。</summary>
     public event Action<AppUpdateInfo>? AutoInstallStarting;
 
@@ -61,7 +64,13 @@ public sealed class UpdateCoordinator : IDisposable
                 await Task.Delay(TimeSpan.FromSeconds(12)).ConfigureAwait(false);
                 if (_disposed) return;
 
-                await CheckAsync(manual: false).ConfigureAwait(false);
+                var ok = await CheckAsync(manual: false).ConfigureAwait(false);
+                if (!ok && !_disposed)
+                {
+                    // 开机网络/Wi-Fi 可能尚未就绪，60 秒后静默重试一次。
+                    await Task.Delay(TimeSpan.FromSeconds(60)).ConfigureAwait(false);
+                    if (!_disposed) await CheckAsync(manual: false).ConfigureAwait(false);
+                }
             }
             catch (Exception ex)
             {
@@ -82,19 +91,19 @@ public sealed class UpdateCoordinator : IDisposable
     /// <paramref name="manual"/> = true 表示用户主动点了「检查更新」：
     /// 此时忽略间隔限制、忽略「跳过此版本」、忽略「不显示通知」。
     /// </summary>
-    public async Task CheckAsync(bool manual)
+    public async Task<bool> CheckAsync(bool manual)
     {
-        if (_disposed) return;
+        if (_disposed) return false;
 
         lock (_gate)
         {
-            if (_busy) return;
+            if (_busy) return true;
             _busy = true;
         }
 
         try
         {
-            if (!manual && !await AutoCheckEnabledAsync().ConfigureAwait(false)) return;
+            if (!manual && !await AutoCheckEnabledAsync().ConfigureAwait(false)) return true;
 
             var info = await _service.CheckAsync().ConfigureAwait(false);
 
@@ -102,7 +111,7 @@ public sealed class UpdateCoordinator : IDisposable
             {
                 global::Momomi.App.App.WriteLog($"检查应用更新失败：{info.Error}");
                 if (manual) Post(() => CheckFailed?.Invoke(info.Error));
-                return;
+                return false;
             }
 
             // MSIX 形态不支持应用内覆盖式自更新，只提示不安装。
@@ -113,7 +122,7 @@ public sealed class UpdateCoordinator : IDisposable
             if (!updatable)
             {
                 if (manual) Post(() => UpToDate?.Invoke());
-                return;
+                return true;
             }
 
             // 用户明确跳过这个版本，就静默（手动检查不受此限）。
@@ -123,43 +132,77 @@ public sealed class UpdateCoordinator : IDisposable
                 if (string.Equals(skipped, info.LatestVersion, StringComparison.Ordinal))
                 {
                     global::Momomi.App.App.WriteLog($"更新 v{info.LatestVersion} 已被用户跳过");
-                    return;
+                    return true;
                 }
             }
 
-            if (await _settings.GetBoolAsync("ui.updateAutoInstall").ConfigureAwait(false))
+            // 若该版本已经在后台下载就绪，直接保持就绪状态，不重复下载。
+            if (AppSignals.AppUpdateAvailable is { IsReadyToInstall: true } readyNotice
+                && string.Equals(readyNotice.Version, info.LatestVersion, StringComparison.Ordinal))
             {
-                Post(() => AutoInstallStarting?.Invoke(info));
-
-                var ok = false;
-                try
-                {
-                    ok = await global::Momomi.App.App.TryAutoInstallUpdateAsync().ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    global::Momomi.App.App.WriteLog($"自动安装更新异常:{ex}");
-                }
-                if (!ok)
-                {
-                    // 自动安装失败时退化成提示，至少让用户知道有新版本。
-                    Post(() => AutoInstallFailed?.Invoke(info));
-                    Post(() => UpdateAvailable?.Invoke(info, true));
-                }
-                return;
+                return true;
             }
 
-            // 「不显示通知」只压制托盘气泡，顶栏胶囊仍然出现——
-            // 否则用户会以为根本没检查过。
             var notify = manual
                          || !await _settings.GetBoolAsync("ui.updateSuppressNotifications").ConfigureAwait(false);
 
+            if (await _settings.GetBoolAsync("ui.updateAutoInstall").ConfigureAwait(false))
+            {
+                // 后台静默下载准备，就绪后停在「等待重启更新」，不强行中断当前代理连接。
+                Post(() =>
+                {
+                    AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
+                        info.LatestVersion!, info.Notes, info.ReleaseUrl, IsReadyToInstall: false, DownloadProgress: 0));
+                    AutoInstallStarting?.Invoke(info);
+                });
+
+                double lastReported = -1;
+                var progress = new Progress<double>(p =>
+                {
+                    var clamped = Math.Clamp(p, 0, 1);
+                    if (Math.Abs(clamped - lastReported) < 0.02 && clamped < 1.0) return;
+                    lastReported = clamped;
+                    Post(() => AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
+                        info.LatestVersion!, info.Notes, info.ReleaseUrl, IsReadyToInstall: false, DownloadProgress: clamped)));
+                });
+
+                AppUpdateInfo? prepared = null;
+                try
+                {
+                    prepared = await _service.PrepareUpdateAsync(progress).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    global::Momomi.App.App.WriteLog($"后台准备更新异常:{ex}");
+                }
+
+                if (prepared is null || prepared.Error is not null)
+                {
+                    Post(() =>
+                    {
+                        AutoInstallFailed?.Invoke(info);
+                        UpdateAvailable?.Invoke(info, notify);
+                    });
+                    return true;
+                }
+
+                Post(() =>
+                {
+                    AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
+                        info.LatestVersion!, info.Notes, info.ReleaseUrl, IsReadyToInstall: true, DownloadProgress: 1.0));
+                    AutoDownloadReady?.Invoke(info, notify);
+                });
+                return true;
+            }
+
             Post(() => UpdateAvailable?.Invoke(info, notify));
+            return true;
         }
         catch (Exception ex)
         {
             global::Momomi.App.App.WriteLog($"检查应用更新异常：{ex}");
             if (manual) Post(() => CheckFailed?.Invoke(ex.Message));
+            return false;
         }
         finally
         {

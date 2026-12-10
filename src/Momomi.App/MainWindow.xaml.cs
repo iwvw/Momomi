@@ -178,7 +178,10 @@ public sealed partial class MainWindow : Window
             $"v{info.LatestVersion} 已发布，点击顶栏胶囊即可更新。");
     }
 
-    /// <summary>自动安装开始前的提示。用户可以借此知道程序为什么突然重启。</summary>
+    private static readonly SolidColorBrush ReadyPillBrush =
+        new(Windows.UI.Color.FromArgb(0xFF, 0x10, 0x7C, 0x10));
+
+    /// <summary>后台静默下载开始：胶囊切换为进度态，不弹打断式通知。</summary>
     public void NotifyAutoUpdateStarting(AppUpdateInfo info)
     {
         if (string.IsNullOrEmpty(info.LatestVersion)) return;
@@ -186,16 +189,27 @@ public sealed partial class MainWindow : Window
         _updateInFlight = true;
         try
         {
-            UpdatePillText.Text = $"正在更新到 v{info.LatestVersion}";
+            UpdatePillSurface.Background = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+            UpdatePillText.Text = "下载 0%";
             UpdatePill.Visibility = Visibility.Visible;
         }
         catch
         {
         }
+    }
 
+    /// <summary>后台静默下载完成并校验通过，提示用户随时重启完成更新。</summary>
+    public void NotifyUpdateReadyToInstall(AppUpdateInfo info, bool notify)
+    {
+        _updateInFlight = false;
+        if (string.IsNullOrEmpty(info.LatestVersion)) return;
+
+        ApplyUpdateNotice(ViewModels.AppSignals.AppUpdateAvailable);
+
+        if (!notify) return;
         NotifyTray(
-            "Momomi 正在更新",
-            $"正在安装 v{info.LatestVersion}，完成后会自动重启。");
+            "Momomi 更新已就绪",
+            $"v{info.LatestVersion} 已下载完成，点击顶栏胶囊或迷你面板即可重启更新。");
     }
 
     /// <summary>
@@ -259,8 +273,25 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            // 下载进行中不要覆盖进度文案（此时广播可能因为复查再次触发）。
-            if (!_updateInFlight) UpdatePillText.Text = $"v{notice.Version} 可更新";
+            if (notice.IsReadyToInstall)
+            {
+                UpdatePillSurface.Background = ReadyPillBrush;
+                UpdatePillText.Text = $"v{notice.Version} 重启更新";
+                ToolTipService.SetToolTip(UpdatePill, "新版本已下载就绪，点击重启完成更新");
+            }
+            else if (notice.DownloadProgress is { } p)
+            {
+                UpdatePillSurface.Background = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+                UpdatePillText.Text = $"下载 {p * 100:0}%";
+                ToolTipService.SetToolTip(UpdatePill, $"正在后台下载 v{notice.Version}");
+            }
+            else if (!_updateInFlight)
+            {
+                UpdatePillSurface.Background = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+                UpdatePillText.Text = $"v{notice.Version} 可更新";
+                ToolTipService.SetToolTip(UpdatePill, "发现新版本，点击查看更新说明或立即更新");
+            }
+
             UpdatePill.Visibility = Visibility.Visible;
         }
         catch (Exception ex)
@@ -274,21 +305,29 @@ public sealed partial class MainWindow : Window
 
     private async void UpdatePill_Click(object sender, RoutedEventArgs e)
     {
+        await ShowUpdateDialogAsync();
+    }
+
+    public async Task ShowUpdateDialogAsync()
+    {
         var notice = ViewModels.AppSignals.AppUpdateAvailable;
         if (notice is null) return;
+        if (_updateInFlight && !notice.IsReadyToInstall) return;
 
         try
         {
-            // 有更新说明就展示更新说明（截断，避免超长 release notes 撑爆对话框）。
+            var ready = notice.IsReadyToInstall;
             var notes = SummarizeNotes(notice.Notes);
-            var content = $"当前版本 v{Momomi.Core.Services.AppUpdateService.GetCurrentVersion()}，"
-                          + $"最新版本 v{notice.Version}。\n\n"
+            var content = $"当前版本 v{Momomi.Core.Services.AppUpdateService.GetCurrentVersion()} → "
+                          + $"最新版本 v{notice.Version}\n\n"
                           + (notes is null ? "" : notes + "\n\n")
-                          + "更新会下载安装包并重启 Momomi，期间代理会短暂中断。是否现在更新？";
+                          + (ready
+                              ? "安装包已在后台下载并校验完成，点击「立即重启更新」即可完成升级，期间代理会短暂中断。"
+                              : "更新会下载安装包并重启 Momomi，期间代理会短暂中断。是否现在更新？");
 
             var dialog = new ContentDialog
             {
-                Title = "发现新版本",
+                Title = ready ? "更新已就绪" : "发现新版本",
                 Content = new ScrollViewer
                 {
                     MaxHeight = 360,
@@ -298,8 +337,8 @@ public sealed partial class MainWindow : Window
                         TextWrapping = TextWrapping.Wrap,
                     },
                 },
-                PrimaryButtonText = "立即更新",
-                SecondaryButtonText = "跳过此版本",
+                PrimaryButtonText = ready ? "立即重启更新" : "立即更新",
+                SecondaryButtonText = ready ? null : "跳过此版本",
                 CloseButtonText = "稍后",
                 DefaultButton = ContentDialogButton.Primary,
                 XamlRoot = Content.XamlRoot,
@@ -307,16 +346,22 @@ public sealed partial class MainWindow : Window
 
             var result = await Pages.DialogGuard.ShowAsync(dialog);
 
-            if (result == ContentDialogResult.Secondary)
+            if (result == ContentDialogResult.Secondary && !ready)
             {
                 await (global::Momomi.App.App.Updates?.SkipVersionAsync(notice.Version)
                        ?? Task.CompletedTask);
-                // 收起胶囊：用户已明确表示不要再提示这个版本。
                 ViewModels.AppSignals.RaiseAppUpdateNotice(null);
                 return;
             }
 
             if (result != ContentDialogResult.Primary) return;
+
+            if (ready)
+            {
+                UpdatePillText.Text = "正在重启…";
+                ExitForUpdate();
+                return;
+            }
 
             await RunAppUpdateAsync();
         }
