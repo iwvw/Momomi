@@ -106,11 +106,13 @@
                       Padding="7,0"
                       Background="{ThemeResource AccentFillColorDefaultBrush}">
                     <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                        <Ellipse Width="5" Height="5" VerticalAlignment="Center" Fill="White" />
+                        <Ellipse x:Name="MiniUpdatePillDot"
+                                 Width="5" Height="5" VerticalAlignment="Center"
+                                 Fill="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
                         <TextBlock x:Name="MiniUpdatePillText"
                                    VerticalAlignment="Center"
                                    FontSize="10"
-                                   Foreground="White"
+                                   Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
                                    Text="可更新" />
                     </StackPanel>
                 </Grid>

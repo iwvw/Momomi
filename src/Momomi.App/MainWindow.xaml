@@ -81,12 +81,13 @@
                                 <!-- 前景色写死白色：胶囊底色恒为 AccentFillColorDefaultBrush，
                                      TextOnAccentFillColorPrimaryBrush 在部分主题组合下会解析成黑色，
                                      深色底 + 黑字完全看不清。白字在浅/深两种 accent 上都可读。 -->
-                                <Ellipse Width="6" Height="6" VerticalAlignment="Center"
-                                         Fill="White" />
+                                <Ellipse x:Name="UpdatePillDot"
+                                         Width="6" Height="6" VerticalAlignment="Center"
+                                         Fill="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
                                 <TextBlock x:Name="UpdatePillText"
                                            VerticalAlignment="Center"
                                            FontSize="11"
-                                           Foreground="White"
+                                           Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
                                            Text="可更新" />
                             </StackPanel>
                         </Grid>

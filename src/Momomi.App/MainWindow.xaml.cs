@@ -181,6 +181,23 @@ public sealed partial class MainWindow : Window
     private static readonly SolidColorBrush ReadyPillBrush =
         new(Windows.UI.Color.FromArgb(0xFF, 0x10, 0x7C, 0x10));
 
+    private static readonly SolidColorBrush ReadyPillForeground =
+        new(Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+
+    private void SetPillAccentTheme()
+    {
+        UpdatePillSurface.ClearValue(Panel.BackgroundProperty);
+        UpdatePillDot.ClearValue(Microsoft.UI.Xaml.Shapes.Shape.FillProperty);
+        UpdatePillText.ClearValue(TextBlock.ForegroundProperty);
+    }
+
+    private void SetPillReadyTheme()
+    {
+        UpdatePillSurface.Background = ReadyPillBrush;
+        UpdatePillDot.Fill = ReadyPillForeground;
+        UpdatePillText.Foreground = ReadyPillForeground;
+    }
+
     /// <summary>后台静默下载开始：胶囊切换为进度态，不弹打断式通知。</summary>
     public void NotifyAutoUpdateStarting(AppUpdateInfo info)
     {
@@ -189,7 +206,7 @@ public sealed partial class MainWindow : Window
         _updateInFlight = true;
         try
         {
-            UpdatePillSurface.Background = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+            SetPillAccentTheme();
             UpdatePillText.Text = "下载 0%";
             UpdatePill.Visibility = Visibility.Visible;
         }
@@ -275,19 +292,19 @@ public sealed partial class MainWindow : Window
 
             if (notice.IsReadyToInstall)
             {
-                UpdatePillSurface.Background = ReadyPillBrush;
+                SetPillReadyTheme();
                 UpdatePillText.Text = $"v{notice.Version} 重启更新";
                 ToolTipService.SetToolTip(UpdatePill, "新版本已下载就绪，点击重启完成更新");
             }
             else if (notice.DownloadProgress is { } p)
             {
-                UpdatePillSurface.Background = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+                SetPillAccentTheme();
                 UpdatePillText.Text = $"下载 {p * 100:0}%";
                 ToolTipService.SetToolTip(UpdatePill, $"正在后台下载 v{notice.Version}");
             }
             else if (!_updateInFlight)
             {
-                UpdatePillSurface.Background = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+                SetPillAccentTheme();
                 UpdatePillText.Text = $"v{notice.Version} 可更新";
                 ToolTipService.SetToolTip(UpdatePill, "发现新版本，点击查看更新说明或立即更新");
             }

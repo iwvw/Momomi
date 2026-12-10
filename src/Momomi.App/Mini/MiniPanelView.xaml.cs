@@ -58,6 +58,23 @@ public sealed partial class MiniPanelView : UserControl
     private static readonly Microsoft.UI.Xaml.Media.SolidColorBrush ReadyPillBrush =
         new(Windows.UI.Color.FromArgb(0xFF, 0x10, 0x7C, 0x10));
 
+    private static readonly Microsoft.UI.Xaml.Media.SolidColorBrush ReadyPillForeground =
+        new(Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+
+    private void SetMiniPillAccentTheme()
+    {
+        MiniUpdatePillSurface.ClearValue(Panel.BackgroundProperty);
+        MiniUpdatePillDot.ClearValue(Microsoft.UI.Xaml.Shapes.Shape.FillProperty);
+        MiniUpdatePillText.ClearValue(TextBlock.ForegroundProperty);
+    }
+
+    private void SetMiniPillReadyTheme()
+    {
+        MiniUpdatePillSurface.Background = ReadyPillBrush;
+        MiniUpdatePillDot.Fill = ReadyPillForeground;
+        MiniUpdatePillText.Foreground = ReadyPillForeground;
+    }
+
     private void OnAppUpdateChanged(object? sender, AppUpdateNotice? notice)
         => DispatcherQueue.TryEnqueue(() => ApplyUpdateNotice(notice));
 
@@ -71,19 +88,19 @@ public sealed partial class MiniPanelView : UserControl
 
         if (notice.IsReadyToInstall)
         {
-            MiniUpdatePillSurface.Background = ReadyPillBrush;
+            SetMiniPillReadyTheme();
             MiniUpdatePillText.Text = "重启更新";
             ToolTipService.SetToolTip(MiniUpdatePill, $"v{notice.Version} 已下载就绪，点击重启更新");
         }
         else if (notice.DownloadProgress is { } p)
         {
-            MiniUpdatePillSurface.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+            SetMiniPillAccentTheme();
             MiniUpdatePillText.Text = $"{p * 100:0}%";
             ToolTipService.SetToolTip(MiniUpdatePill, $"正在下载 v{notice.Version}");
         }
         else
         {
-            MiniUpdatePillSurface.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+            SetMiniPillAccentTheme();
             MiniUpdatePillText.Text = $"v{notice.Version}";
             ToolTipService.SetToolTip(MiniUpdatePill, $"发现新版本 v{notice.Version}，点击更新");
         }
