@@ -358,8 +358,19 @@ public static class WorkingSetTrimmer
     public static void CompactAndTrim(string reason)
     {
         if (IsUiActive) return;
+
+        bool keepWarm;
+        lock (Gate) keepWarm = _keepWarm;
+
         try
         {
+            if (keepWarm)
+            {
+                // 托盘入口存活期间使用非阻塞 GC，避免在用户刚点托盘时阻塞 UI 线程。
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, blocking: false, compacting: false);
+                return;
+            }
+
             GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
             GC.WaitForPendingFinalizers();

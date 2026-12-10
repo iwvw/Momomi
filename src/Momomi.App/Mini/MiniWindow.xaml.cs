@@ -45,6 +45,15 @@ public sealed partial class MiniWindow : Window
 
     private Windows.Graphics.RectInt32 _targetRect;
 
+    // 首帧就绪门控：Show() 之后等 XAML/DWM 真正提交完首帧再开滑，
+    // 吸收冷启动或长时间静止后缺页/交换链唤醒的延迟，防止动画前段被吃掉变成跳变。
+    private int _showGeneration;
+    private EventHandler<object>? _pendingFirstFrame;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _firstFrameFallback;
+
+    /// <summary>展开或收起动画完全落位后触发，供宿主延后刷新托盘菜单状态。</summary>
+    public event EventHandler? VisibilitySettled;
+
     // ---- 鼠标离开后自动收起 ----
     //
     // 只在「鼠标已经移出面板」时计时：鼠标停在面板上时不收起，否则用户正在选节点
@@ -358,6 +367,7 @@ public sealed partial class MiniWindow : Window
     public void ForceClose()
     {
         _forceClose = true;
+        CancelPendingFirstFrame();
         _statsTimer.Stop();
         // 定时器不停的话，窗口销毁后它仍会触发，调用 Hide() 操作已关闭的窗口。
         _autoHideTimer?.Stop();
@@ -421,7 +431,7 @@ public sealed partial class MiniWindow : Window
             var foreground = WindowChrome.GetForegroundWindow();
 
             _appWindow.MoveAndResize(offscreen);
-            _appWindow.Show();
+            _appWindow.Show(false);
 
             if (foreground != IntPtr.Zero && WindowChrome.GetForegroundWindow() == _hwnd)
                 WindowChrome.SetForegroundWindow(foreground);
@@ -571,14 +581,73 @@ public sealed partial class MiniWindow : Window
         // 必须最后插到任务栏下方：任务栏遮住窗口，滑动时才有"从任务栏后钻出"的观感。
         WindowChrome.PlaceBelowTaskbar(_hwnd);
 
-        _slider.Animate(_targetRect, 255, 255, AnimationSettings.Scale(ShowDurationMs), SlideEasing.EaseOut, OnShownSettled);
+        // 等 XAML/DWM 完成首帧提交再启动滑动计时：冷启动或长时间静止后
+        // Show() 可能触发缺页、D3D 交换链唤醒、亚克力首帧采样（50-200ms），
+        // 立刻起表会让这段耗时直接吃掉 EaseOut 前段，表现为一卡一卡或瞬移。
+        StartSlideAfterFirstFrame();
 
         _statsTimer.Start();
+    }
+
+    private void StartSlideAfterFirstFrame()
+    {
+        CancelPendingFirstFrame();
+        var gen = ++_showGeneration;
+
+        void BeginSlide()
+        {
+            if (gen != _showGeneration || _forceClose || !_wantVisible || !_windowShown) return;
+            CancelPendingFirstFrame();
+            WindowChrome.PlaceBelowTaskbar(_hwnd);
+            _slider.Animate(_targetRect, 255, 255, AnimationSettings.Scale(ShowDurationMs), SlideEasing.EaseOut, OnShownSettled);
+        }
+
+        _pendingFirstFrame = (_, _) => BeginSlide();
+        CompositionTarget.Rendering += _pendingFirstFrame;
+
+        // 兜底定时器：极端情况（窗口被遮挡/锁屏）Rendering 未按时触发时仍保证滑出。
+        _firstFrameFallback ??= CreateFirstFrameFallback();
+        _firstFrameFallback.Stop();
+        _firstFrameFallback.Interval = TimeSpan.FromMilliseconds(120);
+        _firstFrameFallback.Start();
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer CreateFirstFrameFallback()
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (_pendingFirstFrame is null) return;
+            if (_forceClose || !_wantVisible || !_windowShown)
+            {
+                CancelPendingFirstFrame();
+                return;
+            }
+
+            CancelPendingFirstFrame();
+            WindowChrome.PlaceBelowTaskbar(_hwnd);
+            _slider.Animate(_targetRect, 255, 255, AnimationSettings.Scale(ShowDurationMs), SlideEasing.EaseOut, OnShownSettled);
+        };
+        return timer;
+    }
+
+    private void CancelPendingFirstFrame()
+    {
+        _showGeneration++;
+        if (_pendingFirstFrame is not null)
+        {
+            CompositionTarget.Rendering -= _pendingFirstFrame;
+            _pendingFirstFrame = null;
+        }
+        _firstFrameFallback?.Stop();
     }
 
     /// <summary>已经在屏幕上（可能正在收起）：直接反向滑回去。</summary>
     private void AnimateToShown(IntPtr monitor)
     {
+        CancelPendingFirstFrame();
         WorkingSetTrimmer.BeginActivity(ActivitySources.MiniWindow);
 
         // 反向时重新定位：托盘图标可能在另一块屏幕上。
@@ -603,10 +672,12 @@ public sealed partial class MiniWindow : Window
         // 不直接读 IsPointerOver：MiniPanelView 是 UserControl，该属性在
         // WinUI 的 UserControl 上不可靠（构造后常为 false），交给 Pointer 事件驱动。
         RestartAutoHideTimer();
+        VisibilitySettled?.Invoke(this, EventArgs.Empty);
     }
 
     private void AnimateToHidden()
     {
+        CancelPendingFirstFrame();
         _statsTimer.Stop();
         _autoHideTimer?.Stop();
 
@@ -635,6 +706,7 @@ public sealed partial class MiniWindow : Window
         // 清掉它的热页正是「每次唤起都卡」的来源,只要托盘入口存活,
         // WorkingSetTrimmer 整体不回收工作集,这里也就不再安排回收。
         WorkingSetTrimmer.EndActivity(ActivitySources.MiniWindow);
+        VisibilitySettled?.Invoke(this, EventArgs.Empty);
     }
 
     private void OpenFullPanel()
@@ -654,6 +726,7 @@ public sealed partial class MiniWindow : Window
     private void OnDragStarted()
     {
         if (!_windowShown) return;
+        CancelPendingFirstFrame();
         _slider.Cancel();
         // 拖拽全程让任务栏盖住窗口：插到任务栏在 topmost 组内的正下方，避免盖在任务栏上方。
         WindowChrome.PlaceBelowTaskbar(_hwnd);
@@ -688,9 +761,10 @@ public sealed partial class MiniWindow : Window
             SnapBackFromDrag(current);
     }
 
-    /// <summary>拖拽收起（下滑到底后真正关闭），通知宿主置空引用。</summary>
+    /// <summary>拖拽收起（下滑到底后隐藏复用，不再销毁重建窗口，避免下次呼出重新冷启动）。</summary>
     private void DismissFromDrag(Windows.Graphics.RectInt32 current)
     {
+        CancelPendingFirstFrame();
         _statsTimer.Stop();
         _autoHideTimer?.Stop();
         _wantVisible = false;
@@ -698,22 +772,7 @@ public sealed partial class MiniWindow : Window
         // 下滑前把窗口插到任务栏下层，与自然收起一致：被任务栏遮住、从底部藏入。
         WindowChrome.PlaceBelowTaskbar(_hwnd);
         var hidden = SlideMath.Hidden(current, SlideDirection.BottomUp);
-        _slider.Animate(hidden, 255, 255, AnimationSettings.Scale(DismissDurationMs), SlideEasing.EaseIn, () =>
-        {
-            _windowShown = false;
-            _appWindow.Hide();
-            _appWindow.MoveAndResize(_targetRect);
-            _forceClose = true;
-
-            WorkingSetTrimmer.EndActivity(ActivitySources.MiniWindow);
-
-            // 通知宿主（MainWindow）把 _miniWindow 置空，避免引用失效窗口。
-            Dismissed?.Invoke(this, EventArgs.Empty);
-            Panel.ViewModel.Dispose();
-            _slider.Dispose();
-            try { WindowChrome.RemoveSubclass(_hwnd); } catch { }
-            Close();
-        });
+        _slider.Animate(hidden, 255, 255, AnimationSettings.Scale(DismissDurationMs), SlideEasing.EaseIn, OnHiddenSettled);
     }
 
     /// <summary>未过阈值：平滑弹回右下角原位（不关闭）。</summary>
@@ -722,9 +781,6 @@ public sealed partial class MiniWindow : Window
         _wantVisible = true;
         _slider.Animate(_targetRect, 255, 255, AnimationSettings.Scale(SnapBackDurationMs), SlideEasing.EaseOut, OnShownSettled);
     }
-
-    /// <summary>拖拽收起关闭时触发，宿主据此清理窗口引用。</summary>
-    public event EventHandler? Dismissed;
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     private struct POINT

@@ -437,8 +437,8 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
-            DispatcherQueue.TryEnqueue(() =>
+            await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
             {
                 try
                 {
@@ -1070,9 +1070,9 @@ public sealed partial class MainWindow : Window
         // 一起剥走,下次点托盘唤起就得重新缺页。WorkingSetTrimmer 在托盘入口
         // 存活期间会跳过回收,这里走一次 CompactAndTrim 只做 GC 压缩,
         // 清出的托管页照样交还系统。
-        _ = DispatcherQueue.TryEnqueue(async () =>
+        _ = Task.Run(async () =>
         {
-            await Task.Delay(1200).ConfigureAwait(true);
+            await Task.Delay(1200).ConfigureAwait(false);
             WorkingSetTrimmer.CompactAndTrim("主窗口隐藏");
         });
     }
@@ -1118,9 +1118,6 @@ public sealed partial class MainWindow : Window
         }
 
         _miniWindow.ToggleVisible(monitor);
-        // 托盘菜单/ToolTip 的状态刷新要读设置、写 XAML，排在动画首帧之后再执行，
-        // 否则这段同步工作会把滑入动画的第一帧推后，观感就是"点了要等一下才动"。
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateTrayState);
     }
 
     public void ShowMiniPanel()
@@ -1135,13 +1132,11 @@ public sealed partial class MainWindow : Window
             {
                 if (_miniWindow is null) return;
                 _miniWindow.Show(monitor);
-                UpdateTrayState();
             });
             return;
         }
 
         _miniWindow.Show(monitor);
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateTrayState);
     }
 
     /// <summary>
@@ -1175,11 +1170,9 @@ public sealed partial class MainWindow : Window
         }
         // 首个迷你窗口预热完成后再后台创建下一个：MiniWindow 的构造会解析整份 XAML，
         // 如果在界面线程上同步回绕创建，用户点一次托盘图标就会卡一下。
-        mini.Dismissed += (_, _) =>
+        mini.VisibilitySettled += (_, _) =>
         {
-            _miniWindow = null;
-            UpdateTrayState();
-            DispatcherQueue.TryEnqueue(WarmupNextMiniWindow);
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdateTrayState);
         };
 
         // 只创建还不够：第一次展开仍要建交换链、编译着色器、光栅化字形，
