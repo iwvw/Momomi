@@ -6,7 +6,6 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:local="using:Momomi.App.Mini"
-    xmlns:vm="using:Momomi.App.ViewModels"
     xmlns:controls="using:Momomi.App.Controls"
     mc:Ignorable="d">
 
@@ -15,16 +14,59 @@
             <Style x:Key="MiniModeButtonStyle" TargetType="ToggleButton"
                    BasedOn="{StaticResource DefaultToggleButtonStyle}">
                 <Setter Property="MinWidth" Value="0" />
-                <Setter Property="Padding" Value="0,5" />
+                <Setter Property="MinHeight" Value="30" />
+                <Setter Property="Height" Value="30" />
+                <Setter Property="Padding" Value="0" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
                 <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
             </Style>
-            <Style x:Key="MiniGroupRowStyle" TargetType="Grid">
-                <Setter Property="Padding" Value="10,6" />
-                <Setter Property="CornerRadius" Value="8" />
+            <Style x:Key="MiniQuickTileStyle" TargetType="ToggleButton"
+                   BasedOn="{StaticResource DefaultToggleButtonStyle}">
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="30" />
+                <Setter Property="Height" Value="30" />
+                <Setter Property="Padding" Value="8,0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="MiniCardButtonStyle" TargetType="Button"
+                   BasedOn="{StaticResource DefaultButtonStyle}">
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="12,8" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
+            </Style>
+            <Style x:Key="MiniNodeItemButtonStyle" TargetType="Button"
+                   BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="8,7" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
+            </Style>
+            <Style x:Key="MiniFooterButtonStyle" TargetType="Button"
+                   BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="32" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
             </Style>
             <Style x:Key="MiniIconButtonStyle" TargetType="Button"
                    BasedOn="{StaticResource DefaultButtonStyle}">
@@ -32,22 +74,32 @@
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="CornerRadius" Value="4" />
                 <Setter Property="Padding" Value="0" />
-                <Setter Property="Width" Value="28" />
-                <Setter Property="Height" Value="28" />
+                <Setter Property="Width" Value="30" />
+                <Setter Property="Height" Value="30" />
                 <Setter Property="MinWidth" Value="0" />
                 <Setter Property="HorizontalContentAlignment" Value="Center" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
                 <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
             </Style>
             <Style x:Key="MiniStopButtonStyle" TargetType="Button"
                    BasedOn="{StaticResource DefaultButtonStyle}">
                 <Setter Property="Background" Value="#C42B1C" />
                 <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="CornerRadius" Value="6" />
                 <Setter Property="Padding" Value="0" />
-                <Setter Property="Width" Value="28" />
-                <Setter Property="Height" Value="28" />
+                <Setter Property="Width" Value="30" />
+                <Setter Property="Height" Value="30" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="MiniStartButtonStyle" TargetType="Button"
+                   BasedOn="{StaticResource AccentButtonStyle}">
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Width" Value="30" />
+                <Setter Property="Height" Value="30" />
                 <Setter Property="MinWidth" Value="0" />
                 <Setter Property="HorizontalContentAlignment" Value="Center" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -55,220 +107,193 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid x:Name="RootGrid" Padding="16,12,16,12" RowSpacing="10" Background="Transparent">
+    <Grid x:Name="RootGrid" Padding="10" RowSpacing="10" Background="Transparent">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border
-            x:Name="SolidBackdrop"
-            Grid.RowSpan="5"
-            Margin="-16,-12,-16,-12"
-            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
-            Visibility="Collapsed" />
+        <Border x:Name="SolidBackdrop"
+                Grid.RowSpan="4"
+                Margin="-10"
+                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                Visibility="Collapsed" />
 
-        <Grid Grid.Row="0" ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Image Width="20" Height="20" VerticalAlignment="Center" Source="ms-appx:///Assets/AppIcon.png" />
-            <TextBlock Grid.Column="1"
-                       VerticalAlignment="Center"
-                       Style="{StaticResource BodyStrongTextBlockStyle}"
-                       Text="Momomi" />
-            <Button x:Name="MiniUpdatePill"
-                    Grid.Column="2"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Center"
-                    Padding="0"
-                    MinHeight="0"
-                    MinWidth="0"
-                    Height="20"
-                    Visibility="Collapsed"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Click="MiniUpdatePill_Click"
-                    ToolTipService.ToolTip="发现新版本，点击更新">
-                <Grid x:Name="MiniUpdatePillSurface"
-                      Height="20"
-                      CornerRadius="10"
-                      Padding="7,0"
-                      Background="{ThemeResource AccentFillColorDefaultBrush}">
-                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                        <Ellipse x:Name="MiniUpdatePillDot"
-                                 Width="5" Height="5" VerticalAlignment="Center"
-                                 Fill="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
-                        <TextBlock x:Name="MiniUpdatePillText"
-                                   VerticalAlignment="Center"
-                                   FontSize="10"
-                                   Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-                                   Text="可更新" />
+        <!-- Row 0：顶部紧凑状态与速率卡 -->
+        <Border Grid.Row="0"
+                Padding="12,8"
+                CornerRadius="8"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                    <!-- 标题 + 运行态 + 可选更新药丸 -->
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Image Width="16" Height="16" VerticalAlignment="Center" Source="ms-appx:///Assets/AppIcon.png" />
+                        <TextBlock VerticalAlignment="Center"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Text="Momomi" />
+                        <Ellipse Width="6" Height="6" VerticalAlignment="Center" Margin="2,0,0,0"
+                                 Fill="{x:Bind ViewModel.StateKey, Mode=OneWay, Converter={StaticResource StateToBrush}}" />
+                        <TextBlock VerticalAlignment="Center"
+                                   FontSize="11"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="{x:Bind ViewModel.CoreStateText, Mode=OneWay}" />
+                        <Button x:Name="MiniUpdatePill"
+                                VerticalAlignment="Center"
+                                Padding="0"
+                                MinHeight="0"
+                                MinWidth="0"
+                                Height="18"
+                                Visibility="Collapsed"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="MiniUpdatePill_Click"
+                                ToolTipService.ToolTip="发现新版本，点击更新">
+                            <Grid x:Name="MiniUpdatePillSurface"
+                                  Height="18"
+                                  CornerRadius="9"
+                                  Padding="6,0"
+                                  Background="{ThemeResource AccentFillColorDefaultBrush}">
+                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <Ellipse x:Name="MiniUpdatePillDot"
+                                             Width="5" Height="5" VerticalAlignment="Center"
+                                             Fill="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                    <TextBlock x:Name="MiniUpdatePillText"
+                                               VerticalAlignment="Center"
+                                               FontSize="10"
+                                               Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                               Text="可更新" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
                     </StackPanel>
+
+                    <!-- 实时上传/下载速率 -->
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                       Text="↑" />
+                            <TextBlock FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Text="{x:Bind ViewModel.UpRate, Mode=OneWay}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                       Text="↓" />
+                            <TextBlock FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Text="{x:Bind ViewModel.DownRate, Mode=OneWay}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 启停内核按钮 -->
+                <Grid Grid.Column="1" VerticalAlignment="Center">
+                    <Button Style="{StaticResource MiniStopButtonStyle}"
+                            Visibility="{x:Bind ViewModel.IsRunning, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                            AutomationProperties.Name="停止内核"
+                            ToolTipService.ToolTip="停止内核"
+                            Command="{x:Bind ViewModel.ToggleCoreCommand}">
+                        <Button.Resources>
+                            <ResourceDictionary>
+                                <ResourceDictionary.ThemeDictionaries>
+                                    <ResourceDictionary x:Key="Light">
+                                        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#B02616" />
+                                        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#9B2113" />
+                                    </ResourceDictionary>
+                                    <ResourceDictionary x:Key="Dark">
+                                        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#D13423" />
+                                        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#B02616" />
+                                    </ResourceDictionary>
+                                </ResourceDictionary.ThemeDictionaries>
+                            </ResourceDictionary>
+                        </Button.Resources>
+                        <FontIcon FontSize="11" Foreground="White" Glyph="&#xE71A;" />
+                    </Button>
+                    <Button Style="{StaticResource MiniStartButtonStyle}"
+                            Visibility="{x:Bind ViewModel.IsRunning, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}"
+                            AutomationProperties.Name="启动内核"
+                            ToolTipService.ToolTip="启动内核"
+                            Command="{x:Bind ViewModel.ToggleCoreCommand}">
+                        <FontIcon FontSize="11" Glyph="&#xE768;" />
+                    </Button>
                 </Grid>
-            </Button>
-            <Grid Grid.Column="3" Width="28" Height="28" VerticalAlignment="Center">
-                <ProgressRing Width="16" Height="16"
-                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                              IsActive="{x:Bind ViewModel.IsTestingAll, Mode=OneWay}"
-                              Visibility="{x:Bind ViewModel.IsTestingAll, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
-                <Button Style="{StaticResource MiniIconButtonStyle}"
-                        Visibility="{x:Bind ViewModel.IsTestingAll, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}"
-                        AutomationProperties.Name="测速"
-                        ToolTipService.ToolTip="测速全部节点组"
-                        Click="TestAll_Click">
-                    <FontIcon FontSize="12" Glyph="&#xE9D9;" />
-                </Button>
             </Grid>
-            <Grid Grid.Column="4" Width="28" Height="28" VerticalAlignment="Center">
-                <ProgressRing Width="16" Height="16"
-                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                              IsActive="{x:Bind ViewModel.IsUpdatingSubscription, Mode=OneWay}"
-                              Visibility="{x:Bind ViewModel.IsUpdatingSubscription, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
-                <Button Style="{StaticResource MiniIconButtonStyle}"
-                        Visibility="{x:Bind ViewModel.IsUpdatingSubscription, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}"
-                        AutomationProperties.Name="更新订阅"
-                        ToolTipService.ToolTip="更新订阅"
-                        Command="{x:Bind ViewModel.UpdateSubscriptionCommand}">
-                    <FontIcon FontSize="12" Glyph="&#xE895;" />
-                </Button>
+        </Border>
+
+        <!-- Row 1：代理模式 + 快捷磁贴卡 -->
+        <Border Grid.Row="1"
+                Padding="10,8"
+                CornerRadius="8"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+            <Grid RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="ModeRuleButton" Grid.Column="0"
+                                  Style="{StaticResource MiniModeButtonStyle}"
+                                  Content="规则" Tag="0" Click="ModeButton_Click"
+                                  ToolTipService.ToolTip="规则模式：按配置规则分流" />
+                    <ToggleButton x:Name="ModeGlobalButton" Grid.Column="1"
+                                  Style="{StaticResource MiniModeButtonStyle}"
+                                  Content="全局" Tag="1" Click="ModeButton_Click"
+                                  ToolTipService.ToolTip="全局模式：所有流量走代理" />
+                    <ToggleButton x:Name="ModeDirectButton" Grid.Column="2"
+                                  Style="{StaticResource MiniModeButtonStyle}"
+                                  Content="直连" Tag="2" Click="ModeButton_Click"
+                                  ToolTipService.ToolTip="直连模式：所有流量不经过代理" />
+                </Grid>
+
+                <Grid Grid.Row="1" ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton x:Name="SystemProxyButton" Grid.Column="0"
+                                  Style="{StaticResource MiniQuickTileStyle}"
+                                  Click="SystemProxyButton_Click"
+                                  ToolTipService.ToolTip="系统代理">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <FontIcon FontSize="12" Glyph="&#xE774;" />
+                            <TextBlock FontSize="12" VerticalAlignment="Center" Text="系统代理" />
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="TunButton" Grid.Column="1"
+                                  Style="{StaticResource MiniQuickTileStyle}"
+                                  Click="TunButton_Click"
+                                  ToolTipService.ToolTip="TUN 模式（需要管理员权限，切换会重启内核）">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <FontIcon FontSize="12" Glyph="&#xE968;" />
+                            <TextBlock FontSize="12" VerticalAlignment="Center" Text="TUN 模式" />
+                        </StackPanel>
+                    </ToggleButton>
+                </Grid>
             </Grid>
-            <Button Grid.Column="5" Style="{StaticResource MiniStopButtonStyle}"
-                    Visibility="{x:Bind ViewModel.IsRunning, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
-                    AutomationProperties.Name="停止内核"
-                    ToolTipService.ToolTip="停止内核"
-                    Command="{x:Bind ViewModel.ToggleCoreCommand}">
-                <Button.Resources>
-                    <ResourceDictionary>
-                        <ResourceDictionary.ThemeDictionaries>
-                            <ResourceDictionary x:Key="Light">
-                                <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#B02616" />
-                                <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#9B2113" />
-                            </ResourceDictionary>
-                            <ResourceDictionary x:Key="Dark">
-                                <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#D13423" />
-                                <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#B02616" />
-                            </ResourceDictionary>
-                        </ResourceDictionary.ThemeDictionaries>
-                    </ResourceDictionary>
-                </Button.Resources>
-                <FontIcon FontSize="12" Foreground="White" Glyph="&#xE71A;" />
-            </Button>
-            <Button Grid.Column="5" Style="{StaticResource MiniIconButtonStyle}"
-                    Visibility="{x:Bind ViewModel.IsRunning, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}"
-                    AutomationProperties.Name="启动内核"
-                    ToolTipService.ToolTip="启动内核"
-                    Command="{x:Bind ViewModel.ToggleCoreCommand}">
-                <FontIcon FontSize="12" Glyph="&#xE768;" />
-            </Button>
-            <Button Grid.Column="6" MinWidth="0" Padding="10,4"
-                    VerticalAlignment="Center"
-                    ToolTipService.ToolTip="打开主界面"
-                    Click="OpenFull_Click"
-                    Content="主界面" />
-            <Button Grid.Column="7" MinWidth="0"
-                    Width="28" Height="28" Padding="0"
-                    VerticalAlignment="Center"
-                    HorizontalContentAlignment="Center"
-                    AutomationProperties.Name="收起"
-                    ToolTipService.ToolTip="收起"
-                    Click="Collapse_Click">
-                <FontIcon FontSize="12" Glyph="&#xE70D;" />
-            </Button>
-        </Grid>
+        </Border>
 
-        <Grid Grid.Row="1" ColumnSpacing="16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0" Spacing="2">
-                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="上传" />
-                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.UpRate, Mode=OneWay}" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="2">
-                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="下载" />
-                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.DownRate, Mode=OneWay}" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" Spacing="2">
-                <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="状态" />
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Ellipse Width="8" Height="8" VerticalAlignment="Center"
-                             Fill="{x:Bind ViewModel.StateKey, Mode=OneWay, Converter={StaticResource StateToBrush}}" />
-                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind ViewModel.CoreStateText, Mode=OneWay}" />
-                </StackPanel>
-            </StackPanel>
-        </Grid>
-
-        <Grid Grid.Row="2" RowSpacing="8">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-
-            <Grid Grid.Row="0" ColumnSpacing="6">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <ToggleButton x:Name="ModeRuleButton" Grid.Column="0"
-                              Style="{StaticResource MiniModeButtonStyle}"
-                              Content="规则" Tag="0" Click="ModeButton_Click"
-                              ToolTipService.ToolTip="规则模式：按配置规则分流" />
-                <ToggleButton x:Name="ModeGlobalButton" Grid.Column="1"
-                              Style="{StaticResource MiniModeButtonStyle}"
-                              Content="全局" Tag="1" Click="ModeButton_Click"
-                              ToolTipService.ToolTip="全局模式：所有流量走代理" />
-                <ToggleButton x:Name="ModeDirectButton" Grid.Column="2"
-                              Style="{StaticResource MiniModeButtonStyle}"
-                              Content="直连" Tag="2" Click="ModeButton_Click"
-                              ToolTipService.ToolTip="直连模式：所有流量不经过代理" />
-            </Grid>
-
-            <Grid Grid.Row="1" ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock VerticalAlignment="Center"
-                               Style="{StaticResource CaptionTextBlockStyle}"
-                               Text="系统代理" />
-                    <ToggleSwitch x:Name="SystemProxySwitch"
-                                  MinWidth="0"
-                                  OnContent="" OffContent=""
-                                  Toggled="SystemProxy_Toggled"
-                                  ToolTipService.ToolTip="系统代理" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock VerticalAlignment="Center"
-                               Style="{StaticResource CaptionTextBlockStyle}"
-                               Text="TUN" />
-                    <ToggleSwitch x:Name="TunSwitch"
-                                  MinWidth="0"
-                                  OnContent="" OffContent=""
-                                  Toggled="Tun_Toggled"
-                                  ToolTipService.ToolTip="TUN 模式（需要管理员权限，切换会重启内核）" />
-                </StackPanel>
-            </Grid>
-        </Grid>
-
-        <Grid Grid.Row="3">
+        <!-- Row 2：核心节点区（内联钻取：组列表 <-> 节点详情列表，无二级 Flyout 弹窗） -->
+        <Grid Grid.Row="2">
+            <!-- 空状态 -->
             <TextBlock HorizontalAlignment="Center"
                        VerticalAlignment="Center"
                        Style="{StaticResource CaptionTextBlockStyle}"
@@ -278,151 +303,287 @@
                        Text="内核未运行，请先启动"
                        Visibility="{x:Bind ViewModel.HasGroups, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}" />
 
-            <ListView Padding="0"
-                      ItemsSource="{x:Bind ViewModel.Groups}"
-                      SelectionMode="None"
-                      ItemContainerTransitions="{x:Null}"
-                      ScrollViewer.HorizontalScrollMode="Disabled"
-                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                      Visibility="{x:Bind ViewModel.HasGroups, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="MinHeight" Value="0" />
-                        <Setter Property="Margin" Value="0,0,0,6" />
-                    </Style>
-                </ListView.ItemContainerStyle>
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="local:MiniProxyGroupViewModel">
-                        <Grid Style="{StaticResource MiniGroupRowStyle}" ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <controls:ProxyNameView Grid.Column="0"
-                                                    NameText="{x:Bind Name}"
-                                                    TextSize="14"
-                                                    IsSemiBold="True"
-                                                    VerticalAlignment="Center" />
-                            <Grid Grid.Column="1"
-                                  Width="230"
-                                  VerticalAlignment="Center">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <FlyoutBase.AttachedFlyout>
-                                    <Flyout Placement="Bottom">
-                                        <Flyout.FlyoutPresenterStyle>
-                                            <Style TargetType="FlyoutPresenter">
-                                                <Setter Property="Padding" Value="4" />
-                                                <Setter Property="CornerRadius" Value="8" />
-                                            </Style>
-                                        </Flyout.FlyoutPresenterStyle>
-                                        <ListView Width="222"
-                                                  MaxHeight="320"
-                                                  Padding="0"
-                                                  SelectionMode="Single"
-                                                  ItemContainerTransitions="{x:Null}"
-                                                  ScrollViewer.HorizontalScrollMode="Disabled"
-                                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                                  ItemsSource="{x:Bind Nodes}"
-                                                  SelectedItem="{x:Bind Selected, Mode=OneWay}"
-                                                  SelectionChanged="Node_SelectionChanged"
-                                                  Tag="{x:Bind}">
-                                            <ListView.Resources>
-                                                <CornerRadius x:Key="ListViewItemCornerRadius">4</CornerRadius>
-                                            </ListView.Resources>
-                                            <ListView.ItemContainerStyle>
-                                                <Style TargetType="ListViewItem">
-                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                                    <Setter Property="MinHeight" Value="0" />
-                                                    <Setter Property="Padding" Value="10,4" />
-                                                    <Setter Property="Margin" Value="0" />
-                                                    <Setter Property="CornerRadius" Value="4" />
-                                                </Style>
-                                            </ListView.ItemContainerStyle>
-                                            <ListView.ItemTemplate>
-                                                <DataTemplate x:DataType="local:MiniProxyNodeViewModel">
-                                                    <Grid ColumnSpacing="6">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <controls:ProxyNameView Grid.Column="0"
-                                                                                NameText="{x:Bind Name}"
-                                                                                TextSize="13"
-                                                                                VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="1"
-                                                                   VerticalAlignment="Center"
-                                                                   TextAlignment="Right"
-                                                                   FontSize="12"
-                                                                   Foreground="{x:Bind DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}"
-                                                                   Text="{x:Bind DelayText, Mode=OneWay}" />
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ListView.ItemTemplate>
-                                        </ListView>
-                                    </Flyout>
-                                </FlyoutBase.AttachedFlyout>
-                                <Button Grid.Column="0"
-                                        Height="32"
-                                        MinWidth="0"
-                                        Padding="10,0"
-                                        VerticalAlignment="Center"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Stretch"
-                                        CornerRadius="4"
-                                        AutomationProperties.Name="当前节点"
-                                        ToolTipService.ToolTip="选择节点"
-                                        Click="OpenNodeList_Click">
-                                    <Grid ColumnSpacing="6">
+            <!-- 主容器（仅在有策略组时显示） -->
+            <Grid x:Name="NodeHostGrid"
+                  Visibility="{x:Bind ViewModel.HasGroups, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <!-- 视图 1：策略组卡片列表 -->
+                <ListView x:Name="GroupsListView"
+                          Padding="0"
+                          ItemsSource="{x:Bind ViewModel.Groups}"
+                          SelectionMode="None"
+                          ItemContainerTransitions="{x:Null}"
+                          ScrollViewer.HorizontalScrollMode="Disabled"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListView.RenderTransform>
+                        <TranslateTransform x:Name="GroupsTranslate" />
+                    </ListView.RenderTransform>
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="Margin" Value="0,0,0,6" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:MiniProxyGroupViewModel">
+                            <Button Style="{StaticResource MiniCardButtonStyle}"
+                                    Tag="{x:Bind}"
+                                    Click="GroupCard_Click"
+                                    ToolTipService.ToolTip="点击选择节点">
+                                <Grid RowSpacing="4">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <!-- 上行：组名 + 当前延迟 + 右箭头 -->
+                                    <Grid Grid.Row="0" ColumnSpacing="6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <controls:ProxyNameView Grid.Column="0"
+                                                                NameText="{x:Bind Name}"
+                                                                TextSize="13"
+                                                                IsSemiBold="True"
+                                                                VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="12"
+                                                   Foreground="{x:Bind Selected.DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}"
+                                                   Text="{x:Bind Selected.DelayText, Mode=OneWay}" />
+                                        <FontIcon Grid.Column="2"
+                                                  VerticalAlignment="Center"
+                                                  FontSize="10"
+                                                  Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                  Glyph="&#xE76C;" />
+                                    </Grid>
+                                    <!-- 下行：当前选中节点全名 + 节点总数 -->
+                                    <Grid Grid.Row="1" ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <controls:ProxyNameView Grid.Column="0"
                                                                 NameText="{x:Bind Selected.Name, Mode=OneWay}"
-                                                                TextSize="13"
+                                                                TextSize="12"
+                                                                TextForeground="{ThemeResource TextFillColorSecondaryBrush}"
                                                                 VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="1"
                                                    VerticalAlignment="Center"
-                                                   TextAlignment="Right"
-                                                   FontSize="12"
-                                                   Foreground="{x:Bind Selected.DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}"
-                                                   Text="{x:Bind Selected.DelayText, Mode=OneWay}" />
+                                                   FontSize="11"
+                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                   Text="{x:Bind NodeCountText, Mode=OneWay}" />
                                     </Grid>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <!-- 视图 2：内联钻取节点详情卡片 -->
+                <Border x:Name="NodeDetailView"
+                        Visibility="Collapsed"
+                        Padding="8"
+                        CornerRadius="8"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1">
+                    <Border.RenderTransform>
+                        <TranslateTransform x:Name="DetailTranslate" />
+                    </Border.RenderTransform>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- 详情顶栏：返回 + 组名 + 单组测速 -->
+                        <Grid Grid.Row="0" ColumnSpacing="6" Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0"
+                                    Style="{StaticResource MiniIconButtonStyle}"
+                                    Width="28" Height="28"
+                                    AutomationProperties.Name="返回节点组"
+                                    ToolTipService.ToolTip="返回策略组列表 (Esc)"
+                                    Click="BackToGroups_Click">
+                                <FontIcon FontSize="12" Glyph="&#xE72B;" />
+                            </Button>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                <controls:ProxyNameView x:Name="DetailGroupName"
+                                                        TextSize="13"
+                                                        IsSemiBold="True" />
+                                <TextBlock x:Name="DetailGroupSubtitle"
+                                           FontSize="11"
+                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            </StackPanel>
+                            <Grid Grid.Column="2" Width="28" Height="28" VerticalAlignment="Center">
+                                <ProgressRing x:Name="DetailTestRing"
+                                              Width="15" Height="15"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              IsActive="False"
+                                              Visibility="Collapsed" />
+                                <Button x:Name="DetailTestButton"
+                                        Style="{StaticResource MiniIconButtonStyle}"
+                                        Width="28" Height="28"
+                                        AutomationProperties.Name="测速当前组"
+                                        ToolTipService.ToolTip="测速当前策略组"
+                                        Click="TestActiveGroup_Click">
+                                    <FontIcon FontSize="12" Glyph="&#xE9D9;" />
                                 </Button>
                             </Grid>
                         </Grid>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+
+                        <Border Grid.Row="1"
+                                Height="1"
+                                Margin="2,0,2,6"
+                                Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <!-- 全宽节点列表 -->
+                        <ListView x:Name="DetailNodesList"
+                                  Grid.Row="2"
+                                  Padding="0"
+                                  SelectionMode="None"
+                                  ItemContainerTransitions="{x:Null}"
+                                  ScrollViewer.HorizontalScrollMode="Disabled"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="MinHeight" Value="0" />
+                                    <Setter Property="Margin" Value="0,0,0,2" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="local:MiniProxyNodeViewModel">
+                                    <Button Style="{StaticResource MiniNodeItemButtonStyle}"
+                                            Background="{x:Bind IsSelected, Mode=OneWay, Converter={StaticResource SelectedToBrush}}"
+                                            Tag="{x:Bind}"
+                                            Click="NodeItem_Click">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="6" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0"
+                                                    Width="3" Height="14"
+                                                    CornerRadius="1.5"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Center"
+                                                    Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                                    Visibility="{x:Bind IsSelected, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                            <controls:ProxyNameView Grid.Column="1"
+                                                                    NameText="{x:Bind Name}"
+                                                                    TextSize="13"
+                                                                    IsSemiBold="{x:Bind IsSelected, Mode=OneWay}"
+                                                                    VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2"
+                                                       VerticalAlignment="Center"
+                                                       TextAlignment="Right"
+                                                       FontSize="12"
+                                                       Foreground="{x:Bind DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}"
+                                                       Text="{x:Bind DelayText, Mode=OneWay}" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </Border>
+            </Grid>
         </Grid>
 
-        <!-- 当前订阅流量：无用量字段则整块隐藏 -->
-        <StackPanel Grid.Row="4" Spacing="4"
-                    Visibility="{x:Bind ViewModel.HasSubscriptionUsage, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+        <!-- Row 3：底部统一 Footer（订阅流量 + 底部操作栏，贴近任务栏） -->
+        <StackPanel Grid.Row="3" Spacing="8">
+            <StackPanel Spacing="4"
+                        Margin="2,0"
+                        Visibility="{x:Bind ViewModel.HasSubscriptionUsage, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0"
+                               FontSize="11"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               Text="{x:Bind ViewModel.SubscriptionName, Mode=OneWay}" />
+                    <TextBlock Grid.Column="1"
+                               HorizontalAlignment="Right"
+                               FontSize="11"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               Text="{x:Bind ViewModel.SubscriptionUsageText, Mode=OneWay}" />
+                </Grid>
+                <ProgressBar Height="3"
+                             Minimum="0" Maximum="100"
+                             Value="{x:Bind ViewModel.SubscriptionRemainingPercent, Mode=OneWay}"
+                             Visibility="{x:Bind ViewModel.HasSubscriptionTotal, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0"
-                           Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           TextTrimming="CharacterEllipsis"
-                           Text="{x:Bind ViewModel.SubscriptionName, Mode=OneWay}" />
-                <TextBlock Grid.Column="1"
-                           HorizontalAlignment="Right"
-                           Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="{x:Bind ViewModel.SubscriptionUsageText, Mode=OneWay}" />
+
+                <Button Grid.Column="0"
+                        Style="{StaticResource MiniFooterButtonStyle}"
+                        IsEnabled="{x:Bind ViewModel.IsTestingAll, Mode=OneWay, Converter={StaticResource InverseBool}}"
+                        ToolTipService.ToolTip="测速全部节点组"
+                        Click="TestAll_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <ProgressRing Width="13" Height="13"
+                                      IsActive="{x:Bind ViewModel.IsTestingAll, Mode=OneWay}"
+                                      Visibility="{x:Bind ViewModel.IsTestingAll, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                        <FontIcon FontSize="12" Glyph="&#xE9D9;"
+                                  Visibility="{x:Bind ViewModel.IsTestingAll, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}" />
+                        <TextBlock FontSize="12" VerticalAlignment="Center" Text="全部测速" />
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="1"
+                        Style="{StaticResource MiniFooterButtonStyle}"
+                        IsEnabled="{x:Bind ViewModel.IsUpdatingSubscription, Mode=OneWay, Converter={StaticResource InverseBool}}"
+                        ToolTipService.ToolTip="更新当前订阅"
+                        Command="{x:Bind ViewModel.UpdateSubscriptionCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <ProgressRing Width="13" Height="13"
+                                      IsActive="{x:Bind ViewModel.IsUpdatingSubscription, Mode=OneWay}"
+                                      Visibility="{x:Bind ViewModel.IsUpdatingSubscription, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                        <FontIcon FontSize="12" Glyph="&#xE895;"
+                                  Visibility="{x:Bind ViewModel.IsUpdatingSubscription, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}" />
+                        <TextBlock FontSize="12" VerticalAlignment="Center" Text="更新订阅" />
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="2"
+                        Style="{StaticResource MiniIconButtonStyle}"
+                        Width="32" Height="32"
+                        AutomationProperties.Name="打开主界面"
+                        ToolTipService.ToolTip="打开主界面"
+                        Click="OpenFull_Click">
+                    <FontIcon FontSize="13" Glyph="&#xE80F;" />
+                </Button>
+
+                <Button Grid.Column="3"
+                        Style="{StaticResource MiniIconButtonStyle}"
+                        Width="32" Height="32"
+                        AutomationProperties.Name="收起"
+                        ToolTipService.ToolTip="收起"
+                        Click="Collapse_Click">
+                    <FontIcon FontSize="12" Glyph="&#xE70D;" />
+                </Button>
             </Grid>
-            <ProgressBar Height="4"
-                         Minimum="0" Maximum="100"
-                         Value="{x:Bind ViewModel.SubscriptionRemainingPercent, Mode=OneWay}"
-                         Visibility="{x:Bind ViewModel.HasSubscriptionTotal, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>
     </Grid>
 </UserControl>

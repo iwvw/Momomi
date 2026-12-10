@@ -1,8 +1,13 @@
+using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Momomi.App.ViewModels;
+using Windows.Foundation;
+using Windows.System;
 
 namespace Momomi.App.Mini;
 
@@ -15,7 +20,9 @@ public sealed partial class MiniPanelView : UserControl
     public event EventHandler? CollapseRequested;
 
     private bool _modeLoading;
-    private FlyoutBase? _openNodeFlyout;
+    private MiniProxyGroupViewModel? _activeGroup;
+    private Storyboard? _viewTransition;
+    private RectangleGeometry? _nodeHostClip;
 
     public MiniPanelView()
     {
@@ -31,6 +38,21 @@ public sealed partial class MiniPanelView : UserControl
             {
                 SyncModeBar();
             }
+        };
+
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MiniPanelViewModel.HasGroups) && !ViewModel.HasGroups)
+            {
+                CloseGroupDetail(animate: false);
+            }
+        };
+
+        NodeHostGrid.SizeChanged += (_, e) =>
+        {
+            _nodeHostClip ??= new RectangleGeometry();
+            _nodeHostClip.Rect = new Rect(0, 0, e.NewSize.Width, e.NewSize.Height);
+            NodeHostGrid.Clip = _nodeHostClip;
         };
 
         // 拖拽收起手势：整面板可拖，但落在交互控件上时让控件优先处理点击。
@@ -50,6 +72,15 @@ public sealed partial class MiniPanelView : UserControl
             PointerCanceledEvent,
             new PointerEventHandler(OnRootPointerCanceled),
             handledEventsToo: true);
+
+        RootGrid.KeyDown += (_, e) =>
+        {
+            if (e.Key == VirtualKey.Escape && _activeGroup is not null)
+            {
+                CloseGroupDetail();
+                e.Handled = true;
+            }
+        };
 
         AppSignals.AppUpdateAvailableChanged += OnAppUpdateChanged;
         ApplyUpdateNotice(AppSignals.AppUpdateAvailable);
@@ -110,6 +141,7 @@ public sealed partial class MiniPanelView : UserControl
 
     public void DetachSignals()
     {
+        CloseGroupDetail(animate: false);
         AppSignals.AppUpdateAvailableChanged -= OnAppUpdateChanged;
     }
 
@@ -204,6 +236,10 @@ public sealed partial class MiniPanelView : UserControl
     {
         await ViewModel.RefreshOnShowAsync();
         SyncModeBar();
+        if (_activeGroup is not null && !ViewModel.Groups.Contains(_activeGroup))
+        {
+            CloseGroupDetail();
+        }
     }
 
     private void SyncModeBar()
@@ -217,10 +253,8 @@ public sealed partial class MiniPanelView : UserControl
             ModeDirectButton.IsChecked = index == 2;
 
             var selector = ViewModel.ModeSelector;
-            if (SystemProxySwitch.IsOn != selector.SystemProxyOn)
-                SystemProxySwitch.IsOn = selector.SystemProxyOn;
-            if (TunSwitch.IsOn != selector.TunOn)
-                TunSwitch.IsOn = selector.TunOn;
+            SystemProxyButton.IsChecked = selector.SystemProxyOn;
+            TunButton.IsChecked = selector.TunOn;
         }
         finally
         {
@@ -244,54 +278,212 @@ public sealed partial class MiniPanelView : UserControl
         SyncModeBar();
     }
 
-    private void SystemProxy_Toggled(object sender, RoutedEventArgs e)
+    private void SystemProxyButton_Click(object sender, RoutedEventArgs e)
     {
         if (_modeLoading) return;
-        if (sender is not ToggleSwitch toggle) return;
-        if (toggle.IsOn == ViewModel.ModeSelector.SystemProxyOn) return;
-        _ = ViewModel.SetSystemProxyAsync(toggle.IsOn);
+        if (sender is not ToggleButton button) return;
+        bool target = button.IsChecked == true;
+        if (target == ViewModel.ModeSelector.SystemProxyOn) return;
+        _ = ViewModel.SetSystemProxyAsync(target);
     }
 
-    private void Tun_Toggled(object sender, RoutedEventArgs e)
+    private void TunButton_Click(object sender, RoutedEventArgs e)
     {
         if (_modeLoading) return;
-        if (sender is not ToggleSwitch toggle) return;
-        if (toggle.IsOn == ViewModel.ModeSelector.TunOn) return;
-        _ = ViewModel.SetTunAsync(toggle.IsOn);
+        if (sender is not ToggleButton button) return;
+        bool target = button.IsChecked == true;
+        if (target == ViewModel.ModeSelector.TunOn) return;
+        _ = ViewModel.SetTunAsync(target);
     }
 
-    private void Node_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // ---- 同面板内联钻取（策略组列表 <-> 节点详情列表）----
+
+    private void GroupCard_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not ListView list) return;
-        if (list.Tag is not MiniProxyGroupViewModel group) return;
-        if (list.SelectedItem is not MiniProxyNodeViewModel node) return;
+        if (sender is not FrameworkElement { Tag: MiniProxyGroupViewModel group }) return;
+        OpenGroupDetail(group);
+    }
 
-        // 程序化改集合/重推 Selected 时 ListView 会自行触发 SelectionChanged;
-        // 这类事件不是用户操作,不能被当成切换节点回写内核。否则重启或刷新订阅后
-        // 组会被选到排序后的相邻节点,并被持久化成用户选择。
-        if (group.IsSyncingSelection) return;
+    private void OpenGroupDetail(MiniProxyGroupViewModel group)
+    {
+        StopViewTransition();
 
+        if (_activeGroup is not null)
+        {
+            _activeGroup.PropertyChanged -= OnActiveGroupPropertyChanged;
+        }
+
+        _activeGroup = group;
+        _activeGroup.PropertyChanged += OnActiveGroupPropertyChanged;
+
+        DetailGroupName.NameText = group.Name;
+        SyncActiveGroupHeader();
+        DetailNodesList.ItemsSource = group.Nodes;
+
+        NodeDetailView.Visibility = Visibility.Visible;
+        NodeDetailView.Opacity = 0;
+        DetailTranslate.X = 28;
+
+        if (group.Selected is { } sel)
+        {
+            DispatcherQueue.TryEnqueue(() => DetailNodesList.ScrollIntoView(sel));
+        }
+
+        PlayDrillAnimation(enteringDetail: true);
+    }
+
+    private void CloseGroupDetail(bool animate = true)
+    {
+        StopViewTransition();
+
+        if (_activeGroup is not null)
+        {
+            _activeGroup.PropertyChanged -= OnActiveGroupPropertyChanged;
+            _activeGroup = null;
+        }
+
+        if (!animate || NodeDetailView.Visibility != Visibility.Visible)
+        {
+            DetailNodesList.ItemsSource = null;
+            NodeDetailView.Visibility = Visibility.Collapsed;
+            NodeDetailView.Opacity = 1;
+            DetailTranslate.X = 0;
+            GroupsListView.Visibility = Visibility.Visible;
+            GroupsListView.Opacity = 1;
+            GroupsTranslate.X = 0;
+            return;
+        }
+
+        GroupsListView.Visibility = Visibility.Visible;
+        GroupsListView.Opacity = 0;
+        GroupsTranslate.X = -20;
+
+        PlayDrillAnimation(enteringDetail: false);
+    }
+
+    private void StopViewTransition()
+    {
+        if (_viewTransition is null) return;
+        _viewTransition.Stop();
+        _viewTransition = null;
+    }
+
+    private void PlayDrillAnimation(bool enteringDetail)
+    {
+        var sb = new Storyboard();
+        var easeOut = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var inDuration = new Duration(TimeSpan.FromMilliseconds(200));
+        var outDuration = new Duration(TimeSpan.FromMilliseconds(130));
+
+        if (enteringDetail)
+        {
+            AddDoubleAnim(sb, GroupsListView, "Opacity", GroupsListView.Opacity, 0, outDuration, easeOut);
+            AddDoubleAnim(sb, GroupsTranslate, "X", GroupsTranslate.X, -20, outDuration, easeOut);
+            AddDoubleAnim(sb, NodeDetailView, "Opacity", 0, 1, inDuration, easeOut);
+            AddDoubleAnim(sb, DetailTranslate, "X", 28, 0, inDuration, easeOut);
+
+            sb.Completed += (_, _) =>
+            {
+                if (!ReferenceEquals(_viewTransition, sb)) return;
+                GroupsListView.Visibility = Visibility.Collapsed;
+                GroupsListView.Opacity = 1;
+                GroupsTranslate.X = 0;
+                NodeDetailView.Opacity = 1;
+                DetailTranslate.X = 0;
+                _viewTransition = null;
+            };
+        }
+        else
+        {
+            AddDoubleAnim(sb, NodeDetailView, "Opacity", NodeDetailView.Opacity, 0, outDuration, easeOut);
+            AddDoubleAnim(sb, DetailTranslate, "X", DetailTranslate.X, 24, outDuration, easeOut);
+            AddDoubleAnim(sb, GroupsListView, "Opacity", 0, 1, inDuration, easeOut);
+            AddDoubleAnim(sb, GroupsTranslate, "X", -20, 0, inDuration, easeOut);
+
+            sb.Completed += (_, _) =>
+            {
+                if (!ReferenceEquals(_viewTransition, sb)) return;
+                NodeDetailView.Visibility = Visibility.Collapsed;
+                DetailNodesList.ItemsSource = null;
+                NodeDetailView.Opacity = 1;
+                DetailTranslate.X = 0;
+                GroupsListView.Opacity = 1;
+                GroupsTranslate.X = 0;
+                _viewTransition = null;
+            };
+        }
+
+        _viewTransition = sb;
+        sb.Begin();
+    }
+
+    private static void AddDoubleAnim(
+        Storyboard sb,
+        DependencyObject target,
+        string property,
+        double from,
+        double to,
+        Duration duration,
+        EasingFunctionBase easing)
+    {
+        var anim = new DoubleAnimation
+        {
+            From = from,
+            To = to,
+            Duration = duration,
+            EasingFunction = easing,
+        };
+        Storyboard.SetTarget(anim, target);
+        Storyboard.SetTargetProperty(anim, property);
+        sb.Children.Add(anim);
+    }
+
+    private void OnActiveGroupPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MiniProxyGroupViewModel.IsTesting)
+            or nameof(MiniProxyGroupViewModel.NodeCountText))
+        {
+            DispatcherQueue.TryEnqueue(SyncActiveGroupHeader);
+        }
+    }
+
+    private void SyncActiveGroupHeader()
+    {
+        if (_activeGroup is null) return;
+        DetailGroupSubtitle.Text = _activeGroup.NodeCountText;
+        bool testing = _activeGroup.IsTesting;
+        DetailTestRing.IsActive = testing;
+        DetailTestRing.Visibility = testing ? Visibility.Visible : Visibility.Collapsed;
+        DetailTestButton.Visibility = testing ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void BackToGroups_Click(object sender, RoutedEventArgs e)
+        => CloseGroupDetail();
+
+    private void TestActiveGroup_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeGroup is { } group)
+        {
+            _ = ViewModel.TestGroupAsync(group);
+        }
+    }
+
+    private void NodeItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeGroup is not { } group) return;
+        if (sender is not FrameworkElement { Tag: MiniProxyNodeViewModel node }) return;
         if (ReferenceEquals(group.Selected, node)) return;
+
         var previous = group.Selected;
         group.Selected = node;
-        _openNodeFlyout?.Hide();
         _ = ApplyNodeSelectionAsync(group, previous, node);
-    }
-
-    private void OpenNodeList_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement fe) return;
-        if (fe.Parent is not FrameworkElement host) return;
-        var flyout = FlyoutBase.GetAttachedFlyout(host);
-        _openNodeFlyout = flyout;
-        flyout?.ShowAt(host);
     }
 
     private async Task ApplyNodeSelectionAsync(
         MiniProxyGroupViewModel group, MiniProxyNodeViewModel? previous, MiniProxyNodeViewModel node)
     {
         if (!await ViewModel.SelectNodeAsync(group, node))
-            group.Selected = previous;   // 切换失败:回滚下拉框,避免显示未生效的选择
+            group.Selected = previous;   // 切换失败：回滚选中态，避免显示未生效的选择
     }
 
     private void TestAll_Click(object sender, RoutedEventArgs e)
