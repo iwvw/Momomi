@@ -19,10 +19,17 @@
                               Title="关于"
                               Subtitle="版本信息、应用与内核更新、项目链接" />
 
-        <ScrollViewer Grid.Row="1">
-            <Border MaxWidth="{StaticResource PageContentMaxWidth}"
-                    Margin="36,0,36,28">
-                <StackPanel Spacing="12">
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalScrollMode="Disabled"
+                      HorizontalContentAlignment="Stretch"
+                      Padding="36,0,36,0">
+            <Border>
+                <StackPanel Padding="0,0,0,28"
+                            MaxWidth="{StaticResource PageContentMaxWidth}"
+                            HorizontalAlignment="Stretch"
+                            Spacing="12">
 
                     <!-- 品牌 Hero 卡片：图标 + 标题/版本徽章 + 实时更新状态 + 主操作按钮 -->
                     <Grid Style="{StaticResource CardStyle}" Padding="20,18" CornerRadius="10">
