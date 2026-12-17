@@ -21,6 +21,15 @@ public sealed class UpdateCoordinator : IDisposable
     private Timer? _timer;
     private bool _busy;
     private bool _disposed;
+    private Task<AppUpdateInfo>? _activeDownload;
+
+    public bool IsDownloading
+    {
+        get
+        {
+            lock (_gate) return _activeDownload is not null;
+        }
+    }
 
     public UpdateCoordinator(IAppUpdateService service, ISettingsService settings)
     {
@@ -148,50 +157,15 @@ public sealed class UpdateCoordinator : IDisposable
 
             if (await _settings.GetBoolAsync("ui.updateAutoInstall").ConfigureAwait(false))
             {
-                // 后台静默下载准备，就绪后停在「等待重启更新」，不强行中断当前代理连接。
-                Post(() =>
-                {
-                    AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
-                        info.LatestVersion!, info.Notes, info.ReleaseUrl, IsReadyToInstall: false, DownloadProgress: 0));
-                    AutoInstallStarting?.Invoke(info);
-                });
-
-                double lastReported = -1;
-                var progress = new Progress<double>(p =>
-                {
-                    var clamped = Math.Clamp(p, 0, 1);
-                    if (Math.Abs(clamped - lastReported) < 0.02 && clamped < 1.0) return;
-                    lastReported = clamped;
-                    Post(() => AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
-                        info.LatestVersion!, info.Notes, info.ReleaseUrl, IsReadyToInstall: false, DownloadProgress: clamped)));
-                });
-
-                AppUpdateInfo? prepared = null;
-                try
-                {
-                    prepared = await _service.PrepareUpdateAsync(progress).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    global::Momomi.App.App.WriteLog($"后台准备更新异常:{ex}");
-                }
-
-                if (prepared is null || prepared.Error is not null)
+                var prepared = await EnsurePreparedAsync(info, notify).ConfigureAwait(false);
+                if (prepared.Error is not null)
                 {
                     Post(() =>
                     {
                         AutoInstallFailed?.Invoke(info);
                         UpdateAvailable?.Invoke(info, notify);
                     });
-                    return true;
                 }
-
-                Post(() =>
-                {
-                    AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
-                        info.LatestVersion!, info.Notes, info.ReleaseUrl, IsReadyToInstall: true, DownloadProgress: 1.0));
-                    AutoDownloadReady?.Invoke(info, notify);
-                });
                 return true;
             }
 
@@ -207,6 +181,107 @@ public sealed class UpdateCoordinator : IDisposable
         finally
         {
             lock (_gate) _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// 全局唯一的下载与准备入口（被自动下载、顶栏胶囊、关于页、迷你面板共用）：
+    /// - 已下载就绪则直接返回；
+    /// - 正在下载中则复用同一个进行中的 Task，绝不重复下载；
+    /// - 下载进度统一通过 AppSignals 广播，保证所有入口状态完全同步。
+    /// </summary>
+    public Task<AppUpdateInfo> EnsurePreparedAsync(AppUpdateInfo? knownInfo = null, bool notifyReady = false)
+    {
+        var currentNotice = AppSignals.AppUpdateAvailable;
+        if (currentNotice is { IsReadyToInstall: true })
+        {
+            return Task.FromResult(knownInfo ?? new AppUpdateInfo(
+                true, _service.CurrentVersion, currentNotice.Version,
+                currentNotice.Notes, currentNotice.ReleaseUrl, null));
+        }
+
+        lock (_gate)
+        {
+            if (_activeDownload is not null)
+                return _activeDownload;
+
+            _activeDownload = RunSingleDownloadAsync(knownInfo, notifyReady);
+            return _activeDownload;
+        }
+    }
+
+    private async Task<AppUpdateInfo> RunSingleDownloadAsync(AppUpdateInfo? knownInfo, bool notifyReady)
+    {
+        var notice = AppSignals.AppUpdateAvailable;
+        var version = knownInfo?.LatestVersion ?? notice?.Version ?? "";
+        var notes = knownInfo?.Notes ?? notice?.Notes;
+        var releaseUrl = knownInfo?.ReleaseUrl ?? notice?.ReleaseUrl;
+
+        try
+        {
+            if (!string.IsNullOrEmpty(version))
+            {
+                Post(() =>
+                {
+                    AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
+                        version, notes, releaseUrl, IsReadyToInstall: false, DownloadProgress: 0));
+                    if (knownInfo is not null) AutoInstallStarting?.Invoke(knownInfo);
+                });
+            }
+
+            double lastReported = -1;
+            var progress = new Progress<double>(p =>
+            {
+                var clamped = Math.Clamp(p, 0, 1);
+                if (Math.Abs(clamped - lastReported) < 0.02 && clamped < 1.0) return;
+                lastReported = clamped;
+                if (!string.IsNullOrEmpty(version))
+                {
+                    Post(() => AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
+                        version, notes, releaseUrl, IsReadyToInstall: false, DownloadProgress: clamped)));
+                }
+            });
+
+            var prepared = await _service.PrepareUpdateAsync(progress).ConfigureAwait(false);
+            if (prepared.Error is not null)
+            {
+                if (!string.IsNullOrEmpty(version))
+                {
+                    Post(() => AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
+                        version, notes, releaseUrl, IsReadyToInstall: false, DownloadProgress: null)));
+                }
+                return prepared;
+            }
+
+            var finalVersion = !string.IsNullOrEmpty(prepared.LatestVersion) ? prepared.LatestVersion : version;
+            var finalNotes = prepared.Notes ?? notes;
+            var finalUrl = prepared.ReleaseUrl ?? releaseUrl;
+
+            Post(() =>
+            {
+                if (!string.IsNullOrEmpty(finalVersion))
+                {
+                    AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
+                        finalVersion, finalNotes, finalUrl, IsReadyToInstall: true, DownloadProgress: 1.0));
+                }
+                AutoDownloadReady?.Invoke(prepared, notifyReady);
+            });
+
+            return prepared;
+        }
+        catch (Exception ex)
+        {
+            global::Momomi.App.App.WriteLog($"准备更新异常：{ex}");
+            if (!string.IsNullOrEmpty(version))
+            {
+                Post(() => AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
+                    version, notes, releaseUrl, IsReadyToInstall: false, DownloadProgress: null)));
+            }
+            return new AppUpdateInfo(true, _service.CurrentVersion, version, notes, releaseUrl, ex.Message);
+        }
+        finally
+        {
+            lock (_gate) _activeDownload = null;
         }
     }
 

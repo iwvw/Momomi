@@ -440,15 +440,20 @@ public sealed partial class MainWindow : Window
         if (_updateInFlight) return;
         _updateInFlight = true;
 
-        var host = AppHost.Host;
-        UpdatePillText.Text = "准备更新…";
-
         try
         {
-            var progress = new Progress<double>(p =>
-                UpdatePillText.Text = $"下载 {p * 100:0}%");
+            var coordinator = global::Momomi.App.App.Updates;
+            AppUpdateInfo info;
+            if (coordinator is not null)
+            {
+                info = await coordinator.EnsurePreparedAsync();
+            }
+            else
+            {
+                var progress = new Progress<double>(p => UpdatePillText.Text = $"下载 {p * 100:0}%");
+                info = await AppHost.Host.AppUpdate.PrepareUpdateAsync(progress);
+            }
 
-            var info = await host.AppUpdate.PrepareUpdateAsync(progress);
             if (info.Error is not null)
             {
                 RestoreUpdatePillText();

@@ -1347,17 +1347,34 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             await coordinator.CheckAsync(manual: true).ConfigureAwait(true);
 
-            ApplyCachedAppUpdate();
-            var info = global::Momomi.Core.Services.AppUpdateService.LastResult;
-            AppStatusText = info?.Error is not null
-                ? $"检查失败：{info.Error}"
-                : info?.HasUpdate == true ? "发现新版本" : "已是最新";
+            var currentNotice = AppSignals.AppUpdateAvailable;
+            if (currentNotice is { IsReadyToInstall: true } || currentNotice?.DownloadProgress is not null)
+            {
+                // UpdateCoordinator 已进入下载或已下载就绪，严禁覆盖掉其进度与就绪态。
+                ApplyCachedAppUpdate();
+                return;
+            }
 
-            // 手动检查的结果也要反映到顶栏胶囊，否则两处显示会不一致。
-            AppSignals.RaiseAppUpdateNotice(
-                info is { HasUpdate: true } && !string.IsNullOrEmpty(info.LatestVersion)
-                    ? new AppUpdateNotice(info.LatestVersion, info.Notes, info.ReleaseUrl)
-                    : null);
+            var info = global::Momomi.Core.Services.AppUpdateService.LastResult;
+            if (info?.Error is not null)
+            {
+                AppStatusText = $"检查失败：{info.Error}";
+                return;
+            }
+
+            if (info is { HasUpdate: true } && !string.IsNullOrEmpty(info.LatestVersion))
+            {
+                AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(info.LatestVersion, info.Notes, info.ReleaseUrl));
+                ApplyCachedAppUpdate();
+            }
+            else
+            {
+                AppSignals.RaiseAppUpdateNotice(null);
+                AppHasUpdate = false;
+                AppProgressVisible = false;
+                AppStatusText = "已是最新版本";
+                OnPropertyChanged(nameof(UpdateAppButtonText));
+            }
         }
         catch (Exception ex)
         {
@@ -1365,7 +1382,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         finally
         {
-            IsAppBusy = false;
+            if (global::Momomi.App.App.Updates?.IsDownloading != true)
+                IsAppBusy = false;
         }
     }
 
@@ -1382,17 +1400,36 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        var coordinator = global::Momomi.App.App.Updates;
+        if (coordinator is not null && coordinator.IsDownloading)
+        {
+            SyncFromUpdateNotice();
+            return;
+        }
+
         IsAppBusy = true;
         AppProgress = 0;
         AppProgressVisible = true;
+        AppHasUpdate = false;
         AppStatusText = "正在下载更新…";
         try
         {
-            var progress = new Progress<double>(p => AppProgress = p * 100);
-            var info = await _host.AppUpdate.PrepareUpdateAsync(progress);
+            AppUpdateInfo info;
+            if (coordinator is not null)
+            {
+                info = await coordinator.EnsurePreparedAsync();
+            }
+            else
+            {
+                var progress = new Progress<double>(p => AppProgress = p * 100);
+                info = await _host.AppUpdate.PrepareUpdateAsync(progress);
+            }
+
             if (info.Error is not null)
             {
                 AppStatusText = $"更新失败：{info.Error}";
+                AppHasUpdate = true;
+                OnPropertyChanged(nameof(UpdateAppButtonText));
                 return;
             }
 
@@ -1411,6 +1448,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    public void SyncFromUpdateNotice() => ApplyCachedAppUpdate();
+
     private void ApplyCachedAppUpdate()
     {
         var notice = AppSignals.AppUpdateAvailable;
@@ -1418,23 +1457,30 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (notice is not null)
         {
             LatestAppVersion = notice.Version;
-            AppHasUpdate = true;
-            OnPropertyChanged(nameof(UpdateAppButtonText));
             if (notice.IsReadyToInstall)
             {
+                IsAppBusy = false;
+                AppHasUpdate = true;
                 AppStatusText = $"v{notice.Version} 已下载并校验完成，随时可重启安装";
                 AppProgressVisible = false;
+                OnPropertyChanged(nameof(UpdateAppButtonText));
                 return;
             }
             if (notice.DownloadProgress is { } p)
             {
-                AppStatusText = $"正在后台下载 v{notice.Version}… {p * 100:0}%";
+                IsAppBusy = true;
+                AppHasUpdate = false;
+                AppStatusText = $"正在下载 v{notice.Version}… {p * 100:0}%";
                 AppProgress = p * 100;
                 AppProgressVisible = true;
+                OnPropertyChanged(nameof(UpdateAppButtonText));
                 return;
             }
+            IsAppBusy = false;
+            AppHasUpdate = true;
             AppStatusText = $"发现新版本 v{notice.Version}";
             AppProgressVisible = false;
+            OnPropertyChanged(nameof(UpdateAppButtonText));
             return;
         }
 
