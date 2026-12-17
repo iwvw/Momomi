@@ -196,8 +196,8 @@ public sealed class UpdateCoordinator : IDisposable
         if (currentNotice is { IsReadyToInstall: true })
         {
             return Task.FromResult(knownInfo ?? new AppUpdateInfo(
-                true, _service.CurrentVersion, currentNotice.Version,
-                currentNotice.Notes, currentNotice.ReleaseUrl, null));
+                _service.CurrentVersion, currentNotice.Version, HasUpdate: true,
+                ReleaseUrl: currentNotice.ReleaseUrl, DownloadUrl: null, Error: null, Notes: currentNotice.Notes));
         }
 
         lock (_gate)
@@ -277,7 +277,9 @@ public sealed class UpdateCoordinator : IDisposable
                 Post(() => AppSignals.RaiseAppUpdateNotice(new AppUpdateNotice(
                     version, notes, releaseUrl, IsReadyToInstall: false, DownloadProgress: null)));
             }
-            return new AppUpdateInfo(true, _service.CurrentVersion, version, notes, releaseUrl, ex.Message);
+            return new AppUpdateInfo(
+                _service.CurrentVersion, version, HasUpdate: true,
+                ReleaseUrl: releaseUrl, DownloadUrl: null, Error: ex.Message, Notes: notes);
         }
         finally
         {
