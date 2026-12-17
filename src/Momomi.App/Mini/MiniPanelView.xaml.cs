@@ -77,6 +77,12 @@ public sealed partial class MiniPanelView : UserControl
         {
             if (e.Key == VirtualKey.Escape && _activeGroup is not null)
             {
+                if (!string.IsNullOrEmpty(DetailSearchBox.Text))
+                {
+                    DetailSearchBox.Text = "";
+                    e.Handled = true;
+                    return;
+                }
                 CloseGroupDetail();
                 e.Handled = true;
             }
@@ -318,6 +324,8 @@ public sealed partial class MiniPanelView : UserControl
 
         DetailGroupName.NameText = group.Name;
         SyncActiveGroupHeader();
+        DetailSearchBox.Text = "";
+        DetailSearchBox.Visibility = group.Nodes.Count > 8 ? Visibility.Visible : Visibility.Collapsed;
         DetailNodesList.ItemsSource = group.Nodes;
 
         NodeDetailView.Visibility = Visibility.Visible;
@@ -326,7 +334,17 @@ public sealed partial class MiniPanelView : UserControl
 
         if (group.Selected is { } sel)
         {
-            DispatcherQueue.TryEnqueue(() => DetailNodesList.ScrollIntoView(sel));
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (DetailNodesList.ContainerFromItem(sel) is FrameworkElement item)
+                {
+                    item.StartBringIntoView();
+                }
+            });
+        }
+        else
+        {
+            DetailNodesScroll.ChangeView(null, 0, null, disableAnimation: true);
         }
 
         PlayDrillAnimation(enteringDetail: true);
@@ -455,6 +473,15 @@ public sealed partial class MiniPanelView : UserControl
         DetailTestRing.IsActive = testing;
         DetailTestRing.Visibility = testing ? Visibility.Visible : Visibility.Collapsed;
         DetailTestButton.Visibility = testing ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void DetailSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_activeGroup is null) return;
+        var q = DetailSearchBox.Text?.Trim() ?? "";
+        DetailNodesList.ItemsSource = q.Length == 0
+            ? _activeGroup.Nodes
+            : _activeGroup.Nodes.Where(n => n.Name.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
     private void BackToGroups_Click(object sender, RoutedEventArgs e)

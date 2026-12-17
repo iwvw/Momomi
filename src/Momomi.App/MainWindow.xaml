@@ -159,6 +159,11 @@
                         <FontIcon Glyph="&#xE8B7;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="规则" Tag="rules">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8A5;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="覆写" Tag="overrides">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE70F;" />
@@ -167,11 +172,6 @@
                 <NavigationViewItem Content="连接" Tag="connections">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE7C4;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="规则" Tag="rules">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE8A5;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="流量" Tag="traffic">
@@ -190,7 +190,7 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
-            <Frame x:Name="NavFrame">
+            <Frame x:Name="NavFrame" CacheSize="4">
                 <Frame.ContentTransitions>
                     <TransitionCollection>
                         <NavigationThemeTransition />

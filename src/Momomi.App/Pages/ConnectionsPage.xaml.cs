@@ -39,6 +39,12 @@ public sealed partial class ConnectionsPage : Page, IPageLifecycle
     /// <inheritdoc />
     public void DetachFromHost() => ViewModel.Detach();
 
+    public void FocusSearch()
+    {
+        SearchBox.Focus(FocusState.Programmatic);
+        SearchBox.SelectAll();
+    }
+
     private void SyncSortBox()
     {
         _syncingSort = true;

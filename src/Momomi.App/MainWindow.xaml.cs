@@ -107,6 +107,10 @@ public sealed partial class MainWindow : Window
                 new Microsoft.UI.Xaml.Input.PointerEventHandler(
                     (_, _) => WorkingSetTrimmer.Touch(ActivitySources.MainWindow)),
                 handledEventsToo: true);
+            root.AddHandler(
+                UIElement.KeyDownEvent,
+                new Microsoft.UI.Xaml.Input.KeyEventHandler(OnWindowKeyDown),
+                handledEventsToo: false);
         }
 
         CreateTray();
@@ -1065,7 +1069,10 @@ public sealed partial class MainWindow : Window
         {
             ViewModels.AppSignals.RaiseMainWindowVisibility(false);
             WorkingSetTrimmer.EndActivity(ActivitySources.MainWindow);
-            ReleasePageContent();
+            if (WorkingSetTrimmer.IsMemoryUnderPressure || NavFrame.Content is ConnectionsPage or LogsPage)
+            {
+                ReleasePageContent();
+            }
         }
         else
         {
@@ -1121,9 +1128,13 @@ public sealed partial class MainWindow : Window
         AppWindow.Hide();
         ViewModels.AppSignals.RaiseMainWindowVisibility(false);
 
-        // 释放主界面页面的可视化树,再把能交还的内存交还系统。
+        // 仅在系统内存紧张或处于高频流式页面（连接/日志）时释放主界面页面树；
+        // 物理内存充裕时保留页面树，避免从托盘重新打开主程序时同步重建整页 XAML 造成卡顿。
         WorkingSetTrimmer.EndActivity(ActivitySources.MainWindow);
-        ReleasePageContent();
+        if (WorkingSetTrimmer.IsMemoryUnderPressure || NavFrame.Content is ConnectionsPage or LogsPage)
+        {
+            ReleasePageContent();
+        }
 
         // 主窗口隐藏时仍释放页面树并压缩托管堆:那批页面对象确实用不上了。
         //
@@ -1620,6 +1631,39 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             global::Momomi.App.App.WriteLog($"导航到 {pageType.Name} 失败：{ex}");
+        }
+    }
+
+    private void OnWindowKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        var ctrl = Microsoft.UI.Input.InputKeyboardSource
+            .GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control)
+            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        if (!ctrl) return;
+
+        switch (e.Key)
+        {
+            case Windows.System.VirtualKey.Number1: NavigateToTag("dashboard"); e.Handled = true; break;
+            case Windows.System.VirtualKey.Number2: NavigateToTag("proxies"); e.Handled = true; break;
+            case Windows.System.VirtualKey.Number3: NavigateToTag("profiles"); e.Handled = true; break;
+            case Windows.System.VirtualKey.Number4: NavigateToTag("rules"); e.Handled = true; break;
+            case Windows.System.VirtualKey.Number5: NavigateToTag("overrides"); e.Handled = true; break;
+            case Windows.System.VirtualKey.Number6: NavigateToTag("connections"); e.Handled = true; break;
+            case Windows.System.VirtualKey.Number7: NavigateToTag("traffic"); e.Handled = true; break;
+            case Windows.System.VirtualKey.Number8: NavigateToTag("network"); e.Handled = true; break;
+            case Windows.System.VirtualKey.Number9: NavigateToTag("logs"); e.Handled = true; break;
+            case Windows.System.VirtualKey.F:
+                if (NavFrame.Content is ProxiesPage proxies) { proxies.FocusSearch(); e.Handled = true; }
+                else if (NavFrame.Content is LogsPage logs) { logs.FocusSearch(); e.Handled = true; }
+                else if (NavFrame.Content is RulesPage rules) { rules.FocusSearch(); e.Handled = true; }
+                else if (NavFrame.Content is ConnectionsPage conns) { conns.FocusSearch(); e.Handled = true; }
+                break;
+            case Windows.System.VirtualKey.R:
+                if (NavFrame.Content is DashboardPage dash) { _ = dash.ViewModel.RefreshCommand.ExecuteAsync(null); e.Handled = true; }
+                else if (NavFrame.Content is ProxiesPage p) { _ = p.ViewModel.RefreshCommand.ExecuteAsync(null); e.Handled = true; }
+                else if (NavFrame.Content is RulesPage r) { _ = r.ViewModel.RefreshCommand.ExecuteAsync(null); e.Handled = true; }
+                else if (NavFrame.Content is NetworkPage net) { _ = net.ViewModel.RefreshAsync(); e.Handled = true; }
+                break;
         }
     }
 

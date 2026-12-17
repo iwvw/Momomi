@@ -392,6 +392,7 @@ public partial class App : Application
         // WinUI/D3D 申请的原生页会一直留在进程里，直到系统因内存压力换出。
         // 这里起一个低频看门狗兜底——界面长时间不渲染时把它交还系统，
         // 免得用户看到任务管理器里挂着一百多兆觉得程序有问题。
+        WorkingSetTrimmer.ConfigureResponsiveness();
         _memoryWatchdog = WorkingSetTrimmer.StartIdleWatchdog(TimeSpan.FromSeconds(90));
 
         _ = ApplyThemeFromSettingsAsync();

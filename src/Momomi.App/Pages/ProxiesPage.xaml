@@ -181,6 +181,11 @@
                              Subtitle="{x:Bind ViewModel.StatusText, Mode=OneWay}">
             <controls:PageHeader.Actions>
                 <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBox x:Name="SearchBox"
+                             Width="160"
+                             VerticalAlignment="Center"
+                             PlaceholderText="搜索节点 (Ctrl+F)"
+                             Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <!-- 排序方式：同样用分段切换，与显示模式、顶部栏模式保持一致 -->
                     <toolkit:Segmented MinHeight="0"
                                        VerticalAlignment="Center"
@@ -288,21 +293,30 @@
                                                             VerticalAlignment="Center" />
                                 </Grid>
 
-                                <!-- 测速区固定宽度，避免切换进度环/图标时组名横向移位 -->
-                                <Grid Grid.Column="1" Width="32" Height="32"
-                                      VerticalAlignment="Center">
-                                    <ProgressRing Width="18" Height="18"
-                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                  IsActive="{x:Bind IsBusy, Mode=OneWay}"
-                                                  Visibility="{x:Bind IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                <!-- 一键选最快 + 测速区（固定宽度避免切换进度环/图标时组名横向移位） -->
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                     <Button Style="{StaticResource IconButtonStyle}"
-                                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                                            Command="{x:Bind TestCommand}" AutomationProperties.Name="测速"
-                                            ToolTipService.ToolTip="测速"
-                                            Visibility="{x:Bind IsBusy, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}">
-                                        <FontIcon FontSize="14" Glyph="&#xE9D9;" />
+                                            Width="32" Height="32"
+                                            VerticalAlignment="Center"
+                                            Command="{x:Bind SelectFastestCommand}"
+                                            AutomationProperties.Name="选中最低延迟节点"
+                                            ToolTipService.ToolTip="选中最低延迟节点">
+                                        <FontIcon FontSize="13" Glyph="&#xE945;" />
                                     </Button>
-                                </Grid>
+                                    <Grid Width="32" Height="32" VerticalAlignment="Center">
+                                        <ProgressRing Width="18" Height="18"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      IsActive="{x:Bind IsBusy, Mode=OneWay}"
+                                                      Visibility="{x:Bind IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                        <Button Style="{StaticResource IconButtonStyle}"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Command="{x:Bind TestCommand}" AutomationProperties.Name="测速"
+                                                ToolTipService.ToolTip="测速"
+                                                Visibility="{x:Bind IsBusy, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}">
+                                            <FontIcon FontSize="14" Glyph="&#xE9D9;" />
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
                             </Grid>
                         </Expander.Header>
 

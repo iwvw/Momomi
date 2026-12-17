@@ -309,22 +309,32 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     private long _lastExitCheckTicks;
 
-    /// <summary>刷新出口 IP 与目标延迟概览。每次进入首页都刷新出口 IP，避免陈旧。</summary>
-    public async Task RefreshNetworkAsync()
-    {
-        await CheckExitIpOnceAsync();
-        await TestTargetsOnceAsync();
-    }
+    /// <summary>刷新出口 IP 与目标延迟概览（并发执行，避免等出口 IP 查完才开始测延迟）。</summary>
+    public Task RefreshNetworkAsync(bool forceTargets = false)
+        => Task.WhenAll(CheckExitIpOnceAsync(forceTargets), TestTargetsOnceAsync(forceTargets));
 
-    private async Task CheckExitIpOnceAsync()
+    private async Task CheckExitIpOnceAsync(bool force = false)
     {
         // 仅在内核运行时检测：此时才走代理，出口 IP 才是真实代理出口。
         // 失败不更新时间戳，DispatcherTimer（5 秒）会持续重试；成功一次后即停掉定时器，
         // 避免常驻每 5 秒发起 HTTP 探测（不断新建 HttpClient/原生资源，是私有内存增长的主因）。
+        if (!force && NetworkProbeCache.TryGetExit(out var cachedIp, out var cachedCountry, out var cachedFlag))
+        {
+            _dispatcher.TryEnqueue(() =>
+            {
+                ExitIp = cachedIp;
+                ExitCountry = cachedCountry;
+                ExitFlag = cachedFlag;
+                HasExitIp = true;
+                _refreshTimer?.Stop();
+            });
+            return;
+        }
+
         var now = DateTimeOffset.Now;
         var nowTicks = now.UtcTicks;
         if (IsCheckingExit || _core.Api is null || _core.State != CoreState.Running
-            || nowTicks - Interlocked.Read(ref _lastExitCheckTicks) < TimeSpan.FromSeconds(3).Ticks) return;
+            || (!force && nowTicks - Interlocked.Read(ref _lastExitCheckTicks) < TimeSpan.FromSeconds(3).Ticks)) return;
         IsCheckingExit = true;
         try
         {
@@ -333,12 +343,14 @@ public sealed partial class DashboardViewModel : ObservableObject
             var country = CountryNames.GetName(code);
             if (!string.IsNullOrEmpty(ip))
             {
+                var flag = CountryNames.GetFlag(code);
+                NetworkProbeCache.SetExit(ip, country, flag);
                 Interlocked.Exchange(ref _lastExitCheckTicks, nowTicks);
                 _dispatcher.TryEnqueue(() =>
                 {
                     ExitIp = ip;
                     ExitCountry = country;
-                    ExitFlag = CountryNames.GetFlag(code);
+                    ExitFlag = flag;
                     HasExitIp = true;
                     // 已拿到出口 IP，兜底定时器完成使命，停止以免长期空转。
                     _refreshTimer?.Stop();
@@ -362,9 +374,24 @@ public sealed partial class DashboardViewModel : ObservableObject
     }
 
     private bool _targetsChecked;
-    private async Task TestTargetsOnceAsync()
+    private async Task TestTargetsOnceAsync(bool force = false)
     {
-        if (_targetsChecked || IsTestingAll) return;
+        if ((!force && _targetsChecked) || IsTestingAll || _core.State != CoreState.Running) return;
+
+        if (!force && Targets.All(t => NetworkProbeCache.TryGetTarget(t.Url, out _)))
+        {
+            _targetsChecked = true;
+            _dispatcher.TryEnqueue(() =>
+            {
+                foreach (var target in Targets)
+                {
+                    if (NetworkProbeCache.TryGetTarget(target.Url, out var ms))
+                        target.SetResult(ms);
+                }
+            });
+            return;
+        }
+
         _targetsChecked = true;
         IsTestingAll = true;
         try
@@ -381,6 +408,7 @@ public sealed partial class DashboardViewModel : ObservableObject
                 timeoutMs: 6000,
                 (target, ms) =>
                 {
+                    NetworkProbeCache.SetTarget(target.Url, ms);
                     _dispatcher.TryEnqueue(() =>
                     {
                         target.SetResult(ms);
@@ -592,13 +620,16 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     private void OnTraffic(TrafficSnapshot t)
     {
+        Push(_upHistory, t.Up);
+        Push(_downHistory, t.Down);
+
+        // 主窗口隐藏/最小化时跳过 UI 绑定与图表数组重绘，避免后台无谓分配。
+        if (!_mainWindowVisible) return;
+
         UpRate = Format.RateMb(t.Up);
         DownRate = Format.RateMb(t.Down);
         UpTotal = Format.Bytes(t.UpTotal);
         DownTotal = Format.Bytes(t.DownTotal);
-
-        Push(_upHistory, t.Up);
-        Push(_downHistory, t.Down);
 
         UpPoints = _upHistory.ToArray();
         DownPoints = _downHistory.ToArray();
@@ -628,7 +659,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     private async Task RefreshAsync()
     {
         await LoadAllAsync();
-        await RefreshNetworkAsync();
+        await RefreshNetworkAsync(forceTargets: true);
     }
 }
 

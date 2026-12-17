@@ -14,6 +14,7 @@ public sealed partial class SettingsPage : Page, IPageLifecycle
 
     public SettingsPage()
     {
+        NavigationCacheMode = NavigationCacheMode.Required;
         ViewModel = new SettingsViewModel(global::Momomi.App.AppHost.Host);
         InitializeComponent();
     }

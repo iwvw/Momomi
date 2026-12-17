@@ -56,8 +56,8 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBox Grid.Column="0" VerticalAlignment="Center"
-                     PlaceholderText="过滤域名 / 进程 / IP"
+            <TextBox x:Name="SearchBox" Grid.Column="0" VerticalAlignment="Center"
+                     PlaceholderText="过滤域名 / 进程 / IP (Ctrl+F)"
                      Text="{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
             <ComboBox x:Name="SortBox" Grid.Column="1" VerticalAlignment="Center" Width="120" Height="32"
@@ -376,11 +376,13 @@
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                         <Setter Property="Padding" Value="0" />
                         <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="Margin" Value="0,0,0,8" />
+                        <Setter Property="CornerRadius" Value="8" />
                     </Style>
                 </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:ConnectionRowViewModel">
-                        <Grid Style="{StaticResource CardStyle}" Margin="0,0,0,8" Padding="14,12">
+                        <Grid Style="{StaticResource CardStyle}" Padding="14,12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
@@ -390,12 +392,21 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
-                            <Image Grid.Column="0"
-                                   Width="36" Height="36"
-                                   Margin="0,0,12,0"
-                                   VerticalAlignment="Center"
-                                   Source="{x:Bind Icon, Mode=OneWay}"
-                                   Visibility="{x:Bind HasIcon, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                            <!-- 固定 36×36 图标槽位：有真实进程图标显示图片，无图标时显示通用占位徽章，避免整列参差不齐 -->
+                            <Grid Grid.Column="0" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Center">
+                                <Border CornerRadius="8"
+                                        Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        Visibility="{x:Bind HasIcon, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}">
+                                    <FontIcon FontSize="16"
+                                              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                              Glyph="&#xE756;" />
+                                </Border>
+                                <Image Width="36" Height="36"
+                                       Source="{x:Bind Icon, Mode=OneWay}"
+                                       Visibility="{x:Bind HasIcon, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                            </Grid>
 
                             <StackPanel Grid.Column="1" Spacing="6">
                                 <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}"

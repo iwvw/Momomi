@@ -69,17 +69,33 @@ public sealed partial class ProxyGroupViewModel : ObservableObject
         ApplySort();
     }
 
+    private string _filterQuery = "";
+
+    public void ApplyFilter(string query)
+    {
+        _filterQuery = query?.Trim() ?? "";
+        ApplySort();
+        if (_filterQuery.Length > 0 && Nodes.Count > 0)
+            IsExpanded = true;
+    }
+
     public void ApplySort()
     {
+        IEnumerable<ProxyItemViewModel> source = _all;
+        if (!string.IsNullOrEmpty(_filterQuery))
+        {
+            source = source.Where(n => n.Name.Contains(_filterQuery, StringComparison.OrdinalIgnoreCase));
+        }
+
         // 不按选中状态排序：选中项跳到首位会让点击节点时列表重排，用户失去位置感。
         var sorted = SortIndex switch
         {
-            1 => _all
+            1 => source
                     .OrderBy(n => n.IsAlive ? 0 : 1)
                     .ThenBy(n => n.Delay is null or < 0 ? int.MaxValue : n.Delay)
                     .ToList(),
-            2 => _all.OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase).ToList(),
-            _ => _all.ToList(),
+            2 => source.OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            _ => source.ToList(),
         };
 
         SyncNodes(sorted);
@@ -220,6 +236,34 @@ public sealed partial class ProxyGroupViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task SelectFastestAsync()
+    {
+        if (_core.Api is null || _all.Count == 0) return;
+
+        var fastest = _all
+            .Where(n => n.Delay is > 0)
+            .OrderBy(n => n.Delay!.Value)
+            .FirstOrDefault();
+
+        if (fastest is null)
+        {
+            await TestAsync();
+            fastest = _all
+                .Where(n => n.Delay is > 0)
+                .OrderBy(n => n.Delay!.Value)
+                .FirstOrDefault();
+        }
+
+        if (fastest is null)
+        {
+            _owner.ReportStatus($"{Name} 暂无可用延迟节点");
+            return;
+        }
+
+        SelectNode(fastest);
+    }
+
+    [RelayCommand]
     private void ToggleExpand() => IsExpanded = !IsExpanded;
 
     partial void OnIsExpandedChanged(bool value)
@@ -285,6 +329,15 @@ public sealed partial class ProxiesViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "未加载";
+
+    [ObservableProperty]
+    public partial string SearchQuery { get; set; } = "";
+
+    partial void OnSearchQueryChanged(string value)
+    {
+        foreach (var group in Groups)
+            group.ApplyFilter(value);
+    }
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }

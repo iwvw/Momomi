@@ -20,7 +20,7 @@
                              Subtitle="{x:Bind ViewModel.StatusText, Mode=OneWay}">
             <controls:PageHeader.Actions>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBox Width="260" VerticalAlignment="Center"
+                    <TextBox x:Name="SearchBox" Width="260" VerticalAlignment="Center"
                              PlaceholderText="按类型 / 内容 / 策略过滤"
                              Text="{x:Bind ViewModel.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <Button VerticalAlignment="Center" MinWidth="0" Padding="12,4"

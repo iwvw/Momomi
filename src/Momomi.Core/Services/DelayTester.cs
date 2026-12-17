@@ -152,38 +152,72 @@ public static class DelayTester
 
     /// <summary>
     /// 测单个 HTTP 目标，返回延迟毫秒；null 表示失败或超时。
-    /// 先建连、请求头即返回，只量到首字节的耗时。
-    /// 与节点测速同策略：失败且失败得很快时补测一次，慢失败不重试。
+    /// 默认先做一次不计时的轻量预热请求建立代理隧道与 TLS 连接，再用同一 Keep-Alive 连接测量第二次纯 HTTP RTT，
+    /// 避免首次打开概览/网络页时把 DNS + CONNECT + TCP + TLS 握手一并算进延迟导致数值虚高。
+    /// 优先发 HEAD 避免目标站点生成整页 HTML，若遇 405 自动回退 GET。
     /// 注意：client 由调用方持有并复用（不在此 Dispose），避免每次测量新建 HttpClient 造成 socket 压力。
     /// </summary>
     public static async Task<long?> MeasureHttpAsync(
-        Func<HttpClient> clientFactory, string url, int timeoutMs = 6000, CancellationToken ct = default)
+        Func<HttpClient> clientFactory,
+        string url,
+        int timeoutMs = 6000,
+        CancellationToken ct = default,
+        bool warmConnection = true)
     {
+        var client = clientFactory();
+
+        if (warmConnection)
+        {
+            var warmed = await ProbeOnceAsync(client, url, timeoutMs, ct).ConfigureAwait(false);
+            if (warmed is null) return null;
+        }
+
         for (var attempt = 0; ; attempt++)
         {
             var sw = Stopwatch.StartNew();
-            try
+            var ms = await ProbeOnceAsync(client, url, timeoutMs, ct).ConfigureAwait(false);
+            sw.Stop();
+            if (ms is not null) return ms;
+            if (ct.IsCancellationRequested) return null;
+            if (attempt + 1 >= MaxAttempts || sw.ElapsedMilliseconds >= FastFailureMs) return null;
+        }
+    }
+
+    private static async Task<long?> ProbeOnceAsync(
+        HttpClient client, string url, int timeoutMs, CancellationToken ct)
+    {
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromMilliseconds(timeoutMs));
+            using var req = new HttpRequestMessage(HttpMethod.Head, url);
+            using var response = await client
+                .SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token)
+                .ConfigureAwait(false);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.MethodNotAllowed)
             {
-                var client = clientFactory();
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(TimeSpan.FromMilliseconds(timeoutMs));
-                using var response = await client
+                sw.Restart();
+                using var getResp = await client
                     .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token)
                     .ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
+                getResp.EnsureSuccessStatusCode();
                 sw.Stop();
                 return sw.ElapsedMilliseconds;
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                return null;
-            }
-            catch
-            {
-            }
 
+            response.EnsureSuccessStatusCode();
             sw.Stop();
-            if (attempt + 1 >= MaxAttempts || sw.ElapsedMilliseconds >= FastFailureMs) return null;
+            return sw.ElapsedMilliseconds;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch
+        {
+            return null;
         }
     }
 
@@ -232,7 +266,8 @@ public static class DelayTester
         int concurrency,
         int timeoutMs,
         Func<T, long?, Task> onMeasured,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool warmConnection = true)
     {
         using var gate = new SemaphoreSlim(Math.Max(1, concurrency));
         var tasks = targets.Select(async target =>
@@ -240,7 +275,7 @@ public static class DelayTester
             await gate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                var delay = await MeasureHttpAsync(clientFactory, urlSelector(target), timeoutMs, ct).ConfigureAwait(false);
+                var delay = await MeasureHttpAsync(clientFactory, urlSelector(target), timeoutMs, ct, warmConnection).ConfigureAwait(false);
                 await onMeasured(target, delay).ConfigureAwait(false);
             }
             catch (OperationCanceledException)

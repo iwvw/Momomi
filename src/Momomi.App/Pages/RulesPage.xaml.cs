@@ -33,6 +33,12 @@ public sealed partial class RulesPage : Page, IPageLifecycle
     /// <inheritdoc />
     public void DetachFromHost() => ViewModel.Detach();
 
+    public void FocusSearch()
+    {
+        SearchBox.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+        SearchBox.SelectAll();
+    }
+
     private void Disable_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement fe || fe.Tag is not RuleRowViewModel row) return;

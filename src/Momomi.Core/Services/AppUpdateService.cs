@@ -221,6 +221,7 @@ public sealed class AppUpdateService : IAppUpdateService
 
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("@echo off");
+        sb.AppendLine("chcp 65001 >nul");
         sb.AppendLine("setlocal");
         sb.AppendLine(":WAIT");
         sb.AppendLine("tasklist /FI \"IMAGENAME eq Momomi.exe\" 2>nul | find /I \"Momomi.exe\" >nul");
@@ -228,20 +229,21 @@ public sealed class AppUpdateService : IAppUpdateService
 
         if (setupExe is not null)
         {
-            sb.AppendLine($"\"{setupExe}\" /SILENT /SP- /NORESTART");
+            sb.AppendLine($"\"{setupExe}\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /DIR=\"{appDir}\"");
+            sb.AppendLine($"del /f /q \"{setupExe}\" >nul 2>&1");
         }
         else if (extractDir is not null)
         {
             // /XD data：便携版覆盖更新时排除数据目录，避免把用户数据/内核当程序文件覆盖或删除。
             sb.AppendLine($"robocopy \"{extractDir}\" \"{appDir}\" /E /XD data /NFL /NDL /NJH /NJS /R:1 /W:1 >nul");
-            sb.AppendLine($"rmdir /s /q \"{extractDir}\"");
+            sb.AppendLine($"rmdir /s /q \"{extractDir}\" 2>nul");
         }
 
-        sb.AppendLine($"start \"\" \"{appDir}\\Momomi.exe\" --startcore");
-        sb.AppendLine($"del \"%~f0\"");
+        sb.AppendLine($"start \"\" /D \"{appDir}\" \"{appDir}\\Momomi.exe\" --startcore --show");
+        sb.AppendLine("del \"%~f0\"");
         sb.AppendLine("endlocal");
 
-        File.WriteAllText(script, sb.ToString());
+        File.WriteAllText(script, sb.ToString(), new System.Text.UTF8Encoding(false));
         return script;
     }
 

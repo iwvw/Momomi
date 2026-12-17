@@ -14,6 +14,7 @@ public sealed partial class ProfilesPage : Page
         ViewModel = new ProfilesViewModel(
             global::Momomi.App.AppHost.Host,
             DispatcherQueue);
+        NavigationCacheMode = NavigationCacheMode.Required;
         InitializeComponent();
     }
 

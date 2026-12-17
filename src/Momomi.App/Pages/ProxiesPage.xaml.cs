@@ -11,6 +11,7 @@ public sealed partial class ProxiesPage : Page, IPageLifecycle
 
     public ProxiesPage()
     {
+        NavigationCacheMode = NavigationCacheMode.Required;
         ViewModel = new ProxiesViewModel(
             global::Momomi.App.AppHost.Host.Core,
             DispatcherQueue);
@@ -32,6 +33,12 @@ public sealed partial class ProxiesPage : Page, IPageLifecycle
 
     /// <inheritdoc />
     public void DetachFromHost() => ViewModel.Detach();
+
+    public void FocusSearch()
+    {
+        SearchBox.Focus(FocusState.Programmatic);
+        SearchBox.SelectAll();
+    }
 
     private void Node_Click(object sender, RoutedEventArgs e)
     {

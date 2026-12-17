@@ -222,8 +222,41 @@ public sealed partial class NetworkViewModel : ObservableObject
     public async Task RefreshAsync()
     {
         StatusText = "正在检测…";
-        await LoadTopologyAsync();
+        await Task.WhenAll(LoadTopologyAsync(), CheckExitIpCachedAsync(), TestAllCachedAsync());
+    }
+
+    private async Task CheckExitIpCachedAsync()
+    {
+        if (NetworkProbeCache.TryGetExit(out var ip, out var country, out var flag))
+        {
+            _dispatcher.TryEnqueue(() =>
+            {
+                ExitIp = ip;
+                ExitCountry = country;
+                ExitFlag = flag;
+                HasExitIp = true;
+                StatusText = "检测完成";
+            });
+            return;
+        }
         await CheckExitIpAsync();
+    }
+
+    private async Task TestAllCachedAsync()
+    {
+        if (Targets.All(t => NetworkProbeCache.TryGetTarget(t.Url, out _)))
+        {
+            _dispatcher.TryEnqueue(() =>
+            {
+                foreach (var target in Targets)
+                {
+                    if (NetworkProbeCache.TryGetTarget(target.Url, out var ms))
+                        target.SetResult(ms);
+                }
+                StatusText = "检测完成";
+            });
+            return;
+        }
         await TestAllAsync();
     }
 
@@ -290,12 +323,14 @@ public sealed partial class NetworkViewModel : ObservableObject
         {
             var ip = await QueryExitIpAsync();
             var code = await QueryCountryCodeAsync(ip);
+            var country = CountryNames.GetName(code);
+            var flag = CountryNames.GetFlag(code);
+            NetworkProbeCache.SetExit(ip, country, flag);
             _dispatcher.TryEnqueue(() =>
             {
                 ExitIp = ip;
-                var country = CountryNames.GetName(code);
                 ExitCountry = country.Length == 0 ? "" : country;
-                ExitFlag = CountryNames.GetFlag(code);
+                ExitFlag = flag;
                 HasExitIp = true;
                 StatusText = "检测完成";
             });
@@ -376,6 +411,7 @@ public sealed partial class NetworkViewModel : ObservableObject
                 timeoutMs: 6000,
                 (target, ms) =>
                 {
+                    NetworkProbeCache.SetTarget(target.Url, ms);
                     _dispatcher.TryEnqueue(() =>
                     {
                         target.SetResult(ms);

@@ -177,11 +177,23 @@ public static class ProcessIconProvider
     /// <summary>后台线程:SHGetFileInfo 取 HICON,再编码为 PNG 字节(不触碰任何 WinUI 对象)。</summary>
     private static byte[]? EncodePng(string path)
     {
-        // 注意:不检查 File.Exists —— 连接记录里的进程路径常指向已退出进程/虚拟路径,
-        // SHGFI_USEFILEATTRIBUTES 允许在这种情况下仍按扩展名返回关联图标。
         var info = new SHFILEINFO();
-        var flags = SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES;
-        var result = SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf<SHFILEINFO>(), flags);
+        var size = (uint)Marshal.SizeOf<SHFILEINFO>();
+        var result = IntPtr.Zero;
+
+        // 优先直接从磁盘上的真实可执行文件提取内嵌图标（不带 SHGFI_USEFILEATTRIBUTES）；
+        // 仅当文件不存在或读取失败时，再回退到按扩展名查询默认图标（FILE_ATTRIBUTE_NORMAL）。
+        if (File.Exists(path))
+        {
+            result = SHGetFileInfo(path, 0, ref info, size, SHGFI_ICON | SHGFI_LARGEICON);
+        }
+
+        if (result == IntPtr.Zero || info.hIcon == IntPtr.Zero)
+        {
+            result = SHGetFileInfo(path, FILE_ATTRIBUTE_NORMAL, ref info, size,
+                SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES);
+        }
+
         if (result == IntPtr.Zero || info.hIcon == IntPtr.Zero) return null;
 
         try
@@ -214,6 +226,7 @@ public static class ProcessIconProvider
     private const uint SHGFI_ICON = 0x000000100;
     private const uint SHGFI_LARGEICON = 0x000000000;
     private const uint SHGFI_USEFILEATTRIBUTES = 0x000000010;
+    private const uint FILE_ATTRIBUTE_NORMAL = 0x00000080;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct SHFILEINFO

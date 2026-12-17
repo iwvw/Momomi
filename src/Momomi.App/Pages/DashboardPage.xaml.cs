@@ -11,6 +11,7 @@ public sealed partial class DashboardPage : Page, IPageLifecycle
 
     public DashboardPage()
     {
+        NavigationCacheMode = NavigationCacheMode.Required;
         ViewModel = new DashboardViewModel(
             global::Momomi.App.AppHost.Host,
             DispatcherQueue);

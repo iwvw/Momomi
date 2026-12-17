@@ -15,6 +15,7 @@ public sealed partial class LogsViewModel : ObservableObject
     private readonly DispatcherQueue _dispatcher;
     private readonly EventHandler<LogEntry> _onLogReceived;
     private readonly List<LogEntry> _pending = new();
+    private readonly List<LogEntry> _allItems = new();
     private readonly object _pendingGate = new();
     private bool _flushScheduled;
 
@@ -25,6 +26,12 @@ public sealed partial class LogsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsPaused { get; set; }
+
+    [ObservableProperty]
+    public partial string SearchQuery { get; set; } = "";
+
+    partial void OnSearchQueryChanged(string value) => RebuildFiltered();
+    partial void OnLevelChanged(string value) => RebuildFiltered();
 
     public LogsViewModel(ICoreManager core, DispatcherQueue dispatcher)
     {
@@ -95,11 +102,41 @@ public sealed partial class LogsViewModel : ObservableObject
 
         _dispatcher.TryEnqueue(() =>
         {
-            foreach (var entry in batch) Items.Add(entry);
+            var query = SearchQuery?.Trim() ?? "";
+            foreach (var entry in batch)
+            {
+                _allItems.Add(entry);
+                if (MatchesFilter(entry, query)) Items.Add(entry);
+            }
+
+            var allOverflow = _allItems.Count - MaxLines;
+            if (allOverflow > 0) _allItems.RemoveRange(0, allOverflow);
+
             var overflow = Items.Count - MaxLines;
             for (var i = 0; i < overflow; i++) Items.RemoveAt(0);
         });
     }
+
+    private void RebuildFiltered()
+    {
+        var query = SearchQuery?.Trim() ?? "";
+        Items.Clear();
+        foreach (var entry in _allItems)
+        {
+            if (MatchesFilter(entry, query)) Items.Add(entry);
+        }
+    }
+
+    private bool MatchesFilter(LogEntry entry, string query)
+    {
+        if (!ShouldShow(entry.Type)) return false;
+        if (query.Length == 0) return true;
+        return entry.Payload.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || entry.Type.Contains(query, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public string FormatForExport()
+        => string.Join(Environment.NewLine, Items.Select(i => $"[{i.Type}] {i.Payload}"));
 
     private bool ShouldShow(string type)
     {
@@ -118,6 +155,7 @@ public sealed partial class LogsViewModel : ObservableObject
     private void Clear()
     {
         lock (_pendingGate) _pending.Clear();
+        _allItems.Clear();
         Items.Clear();
     }
 

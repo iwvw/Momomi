@@ -11,12 +11,27 @@
 
     <UserControl.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="MiniNodeHoverBrush" Color="#10000000" />
+                    <SolidColorBrush x:Key="MiniNodePressedBrush" Color="#1A000000" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="MiniNodeHoverBrush" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="MiniNodePressedBrush" Color="#1FFFFFFF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="MiniNodeHoverBrush" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="MiniNodePressedBrush" Color="#1FFFFFFF" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
             <Style x:Key="MiniModeButtonStyle" TargetType="ToggleButton"
                    BasedOn="{StaticResource DefaultToggleButtonStyle}">
                 <Setter Property="MinWidth" Value="0" />
                 <Setter Property="MinHeight" Value="30" />
                 <Setter Property="Height" Value="30" />
                 <Setter Property="Padding" Value="0" />
+                <Setter Property="FontSize" Value="12" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
                 <Setter Property="HorizontalContentAlignment" Value="Center" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -26,7 +41,8 @@
                 <Setter Property="MinWidth" Value="0" />
                 <Setter Property="MinHeight" Value="30" />
                 <Setter Property="Height" Value="30" />
-                <Setter Property="Padding" Value="8,0" />
+                <Setter Property="Padding" Value="6,0" />
+                <Setter Property="FontSize" Value="12" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
                 <Setter Property="HorizontalContentAlignment" Value="Center" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -57,6 +73,45 @@
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="BackgroundSizing" Value="InnerBorderEdge" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <ContentPresenter x:Name="ContentPresenter"
+                                              Background="{TemplateBinding Background}"
+                                              BorderBrush="{TemplateBinding BorderBrush}"
+                                              BorderThickness="{TemplateBinding BorderThickness}"
+                                              CornerRadius="{TemplateBinding CornerRadius}"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              ContentTransitions="{TemplateBinding ContentTransitions}"
+                                              Padding="{TemplateBinding Padding}"
+                                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              AutomationProperties.AccessibilityView="Raw">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="ContentPresenter.Background" Value="{ThemeResource MiniNodeHoverBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="ContentPresenter.Background" Value="{ThemeResource MiniNodePressedBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="ContentPresenter.Opacity" Value="0.5" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                            </ContentPresenter>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
             <Style x:Key="MiniFooterButtonStyle" TargetType="Button"
                    BasedOn="{StaticResource DefaultButtonStyle}">
@@ -231,63 +286,57 @@
             </Grid>
         </Border>
 
-        <!-- Row 1：代理模式 + 快捷磁贴卡 -->
+        <!-- Row 1：紧凑单行（规则/全局/直连 | 系统代理 / TUN） -->
         <Border Grid.Row="1"
-                Padding="10,8"
+                Padding="8,6"
                 CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1">
-            <Grid RowSpacing="8">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <Grid Grid.Row="0" ColumnSpacing="6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <ToggleButton x:Name="ModeRuleButton" Grid.Column="0"
-                                  Style="{StaticResource MiniModeButtonStyle}"
-                                  Content="规则" Tag="0" Click="ModeButton_Click"
-                                  ToolTipService.ToolTip="规则模式：按配置规则分流" />
-                    <ToggleButton x:Name="ModeGlobalButton" Grid.Column="1"
-                                  Style="{StaticResource MiniModeButtonStyle}"
-                                  Content="全局" Tag="1" Click="ModeButton_Click"
-                                  ToolTipService.ToolTip="全局模式：所有流量走代理" />
-                    <ToggleButton x:Name="ModeDirectButton" Grid.Column="2"
-                                  Style="{StaticResource MiniModeButtonStyle}"
-                                  Content="直连" Tag="2" Click="ModeButton_Click"
-                                  ToolTipService.ToolTip="直连模式：所有流量不经过代理" />
-                </Grid>
-
-                <Grid Grid.Row="1" ColumnSpacing="6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <ToggleButton x:Name="SystemProxyButton" Grid.Column="0"
-                                  Style="{StaticResource MiniQuickTileStyle}"
-                                  Click="SystemProxyButton_Click"
-                                  ToolTipService.ToolTip="系统代理">
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <FontIcon FontSize="12" Glyph="&#xE774;" />
-                            <TextBlock FontSize="12" VerticalAlignment="Center" Text="系统代理" />
-                        </StackPanel>
-                    </ToggleButton>
-                    <ToggleButton x:Name="TunButton" Grid.Column="1"
-                                  Style="{StaticResource MiniQuickTileStyle}"
-                                  Click="TunButton_Click"
-                                  ToolTipService.ToolTip="TUN 模式（需要管理员权限，切换会重启内核）">
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <FontIcon FontSize="12" Glyph="&#xE968;" />
-                            <TextBlock FontSize="12" VerticalAlignment="Center" Text="TUN 模式" />
-                        </StackPanel>
-                    </ToggleButton>
-                </Grid>
+            <Grid ColumnSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="1.55*" />
+                    <ColumnDefinition Width="1.15*" />
+                </Grid.ColumnDefinitions>
+                <ToggleButton x:Name="ModeRuleButton" Grid.Column="0"
+                              Style="{StaticResource MiniModeButtonStyle}"
+                              Content="规则" Tag="0" Click="ModeButton_Click"
+                              ToolTipService.ToolTip="规则模式：按配置规则分流" />
+                <ToggleButton x:Name="ModeGlobalButton" Grid.Column="1"
+                              Style="{StaticResource MiniModeButtonStyle}"
+                              Content="全局" Tag="1" Click="ModeButton_Click"
+                              ToolTipService.ToolTip="全局模式：所有流量走代理" />
+                <ToggleButton x:Name="ModeDirectButton" Grid.Column="2"
+                              Style="{StaticResource MiniModeButtonStyle}"
+                              Content="直连" Tag="2" Click="ModeButton_Click"
+                              ToolTipService.ToolTip="直连模式：所有流量不经过代理" />
+                <Border Grid.Column="3"
+                        Width="1" Height="18"
+                        Margin="2,0"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <ToggleButton x:Name="SystemProxyButton" Grid.Column="4"
+                              Style="{StaticResource MiniQuickTileStyle}"
+                              Click="SystemProxyButton_Click"
+                              ToolTipService.ToolTip="系统代理">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <FontIcon FontSize="11" Glyph="&#xE774;" />
+                        <TextBlock FontSize="12" VerticalAlignment="Center" Text="系统代理" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="TunButton" Grid.Column="5"
+                              Style="{StaticResource MiniQuickTileStyle}"
+                              Click="TunButton_Click"
+                              ToolTipService.ToolTip="TUN 模式（需要管理员权限，切换会重启内核）">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <FontIcon FontSize="11" Glyph="&#xE968;" />
+                        <TextBlock FontSize="12" VerticalAlignment="Center" Text="TUN" />
+                    </StackPanel>
+                </ToggleButton>
             </Grid>
         </Border>
 
@@ -306,81 +355,78 @@
             <!-- 主容器（仅在有策略组时显示） -->
             <Grid x:Name="NodeHostGrid"
                   Visibility="{x:Bind ViewModel.HasGroups, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                <!-- 视图 1：策略组卡片列表 -->
-                <ListView x:Name="GroupsListView"
-                          Padding="0"
-                          ItemsSource="{x:Bind ViewModel.Groups}"
-                          SelectionMode="None"
-                          ItemContainerTransitions="{x:Null}"
-                          ScrollViewer.HorizontalScrollMode="Disabled"
-                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListView.RenderTransform>
+                <!-- 视图 1：策略组卡片列表（ScrollViewer + ItemsControl，避免 ListViewItem 寄生 Hover 冲突） -->
+                <ScrollViewer x:Name="GroupsListView"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollMode="Disabled"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer.RenderTransform>
                         <TranslateTransform x:Name="GroupsTranslate" />
-                    </ListView.RenderTransform>
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="Padding" Value="0" />
-                            <Setter Property="MinHeight" Value="0" />
-                            <Setter Property="Margin" Value="0,0,0,6" />
-                        </Style>
-                    </ListView.ItemContainerStyle>
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="local:MiniProxyGroupViewModel">
-                            <Button Style="{StaticResource MiniCardButtonStyle}"
-                                    Tag="{x:Bind}"
-                                    Click="GroupCard_Click"
-                                    ToolTipService.ToolTip="点击选择节点">
-                                <Grid RowSpacing="4">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <!-- 上行：组名 + 当前延迟 + 右箭头 -->
-                                    <Grid Grid.Row="0" ColumnSpacing="6">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <controls:ProxyNameView Grid.Column="0"
-                                                                NameText="{x:Bind Name}"
-                                                                TextSize="13"
-                                                                IsSemiBold="True"
-                                                                VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1"
-                                                   VerticalAlignment="Center"
-                                                   FontSize="12"
-                                                   Foreground="{x:Bind Selected.DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}"
-                                                   Text="{x:Bind Selected.DelayText, Mode=OneWay}" />
-                                        <FontIcon Grid.Column="2"
-                                                  VerticalAlignment="Center"
-                                                  FontSize="10"
-                                                  Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                                  Glyph="&#xE76C;" />
+                    </ScrollViewer.RenderTransform>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Groups}"
+                                  Padding="0,0,2,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="6" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:MiniProxyGroupViewModel">
+                                <Button Style="{StaticResource MiniCardButtonStyle}"
+                                        Tag="{x:Bind}"
+                                        Click="GroupCard_Click"
+                                        ToolTipService.ToolTip="点击选择节点">
+                                    <Grid RowSpacing="4">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <!-- 上行：组名 + 当前延迟 + 右箭头 -->
+                                        <Grid Grid.Row="0" ColumnSpacing="6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <controls:ProxyNameView Grid.Column="0"
+                                                                    NameText="{x:Bind Name}"
+                                                                    TextSize="13"
+                                                                    IsSemiBold="True"
+                                                                    VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="12"
+                                                       Foreground="{x:Bind Selected.DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}"
+                                                       Text="{x:Bind Selected.DelayText, Mode=OneWay}" />
+                                            <FontIcon Grid.Column="2"
+                                                      VerticalAlignment="Center"
+                                                      FontSize="10"
+                                                      Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                      Glyph="&#xE76C;" />
+                                        </Grid>
+                                        <!-- 下行：当前选中节点全名 + 节点总数 -->
+                                        <Grid Grid.Row="1" ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <controls:ProxyNameView Grid.Column="0"
+                                                                    NameText="{x:Bind Selected.Name, Mode=OneWay}"
+                                                                    TextSize="12"
+                                                                    TextForeground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                    VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="11"
+                                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                       Text="{x:Bind NodeCountText, Mode=OneWay}" />
+                                        </Grid>
                                     </Grid>
-                                    <!-- 下行：当前选中节点全名 + 节点总数 -->
-                                    <Grid Grid.Row="1" ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <controls:ProxyNameView Grid.Column="0"
-                                                                NameText="{x:Bind Selected.Name, Mode=OneWay}"
-                                                                TextSize="12"
-                                                                TextForeground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                                VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1"
-                                                   VerticalAlignment="Center"
-                                                   FontSize="11"
-                                                   Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                                   Text="{x:Bind NodeCountText, Mode=OneWay}" />
-                                    </Grid>
-                                </Grid>
-                            </Button>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
 
                 <!-- 视图 2：内联钻取节点详情卡片 -->
                 <Border x:Name="NodeDetailView"
@@ -395,6 +441,7 @@
                     </Border.RenderTransform>
                     <Grid>
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
@@ -445,57 +492,67 @@
                                 Margin="2,0,2,6"
                                 Background="{ThemeResource CardStrokeColorDefaultBrush}" />
 
-                        <!-- 全宽节点列表 -->
-                        <ListView x:Name="DetailNodesList"
-                                  Grid.Row="2"
-                                  Padding="0"
-                                  SelectionMode="None"
-                                  ItemContainerTransitions="{x:Null}"
-                                  ScrollViewer.HorizontalScrollMode="Disabled"
-                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                            <ListView.ItemContainerStyle>
-                                <Style TargetType="ListViewItem">
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Padding" Value="0" />
-                                    <Setter Property="MinHeight" Value="0" />
-                                    <Setter Property="Margin" Value="0,0,0,2" />
-                                </Style>
-                            </ListView.ItemContainerStyle>
-                            <ListView.ItemTemplate>
-                                <DataTemplate x:DataType="local:MiniProxyNodeViewModel">
-                                    <Button Style="{StaticResource MiniNodeItemButtonStyle}"
-                                            Background="{x:Bind IsSelected, Mode=OneWay, Converter={StaticResource SelectedToBrush}}"
-                                            Tag="{x:Bind}"
-                                            Click="NodeItem_Click">
-                                        <Grid ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="6" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <Border Grid.Column="0"
-                                                    Width="3" Height="14"
-                                                    CornerRadius="1.5"
-                                                    HorizontalAlignment="Left"
-                                                    VerticalAlignment="Center"
-                                                    Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                                    Visibility="{x:Bind IsSelected, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
-                                            <controls:ProxyNameView Grid.Column="1"
-                                                                    NameText="{x:Bind Name}"
-                                                                    TextSize="13"
-                                                                    IsSemiBold="{x:Bind IsSelected, Mode=OneWay}"
-                                                                    VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="2"
-                                                       VerticalAlignment="Center"
-                                                       TextAlignment="Right"
-                                                       FontSize="12"
-                                                       Foreground="{x:Bind DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}"
-                                                       Text="{x:Bind DelayText, Mode=OneWay}" />
+                        <TextBox x:Name="DetailSearchBox"
+                                 Grid.Row="2"
+                                 Visibility="Collapsed"
+                                 Margin="0,0,0,6"
+                                 FontSize="12"
+                                 PlaceholderText="搜索节点…"
+                                 TextChanged="DetailSearchBox_TextChanged" />
+
+                        <!-- 全宽节点列表：选中底色与 Button Hover 分层解耦，右侧预留滚动条安全间距 -->
+                        <ScrollViewer x:Name="DetailNodesScroll"
+                                      Grid.Row="3"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollMode="Disabled"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="DetailNodesList"
+                                          Padding="0,0,12,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="local:MiniProxyNodeViewModel">
+                                        <Grid>
+                                            <Border CornerRadius="6"
+                                                    IsHitTestVisible="False"
+                                                    Background="{x:Bind IsSelected, Mode=OneWay, Converter={StaticResource SelectedToBrush}}" />
+                                            <Button Style="{StaticResource MiniNodeItemButtonStyle}"
+                                                    Tag="{x:Bind}"
+                                                    Click="NodeItem_Click">
+                                                <Grid ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="6" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0"
+                                                            Width="3" Height="14"
+                                                            CornerRadius="1.5"
+                                                            HorizontalAlignment="Left"
+                                                            VerticalAlignment="Center"
+                                                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                                            Visibility="{x:Bind IsSelected, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                                                    <controls:ProxyNameView Grid.Column="1"
+                                                                            NameText="{x:Bind Name}"
+                                                                            TextSize="13"
+                                                                            IsSemiBold="{x:Bind IsSelected, Mode=OneWay}"
+                                                                            VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2"
+                                                               VerticalAlignment="Center"
+                                                               TextAlignment="Right"
+                                                               FontSize="12"
+                                                               Foreground="{x:Bind DelayKey, Mode=OneWay, Converter={StaticResource DelayToBrush}}"
+                                                               Text="{x:Bind DelayText, Mode=OneWay}" />
+                                                </Grid>
+                                            </Button>
                                         </Grid>
-                                    </Button>
-                                </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
                     </Grid>
                 </Border>
             </Grid>

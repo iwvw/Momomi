@@ -20,8 +20,13 @@
                              Title="日志"
                              Subtitle="内核实时日志，最多保留 1000 条">
             <controls:PageHeader.Actions>
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <ComboBox x:Name="LevelBox" Width="140" VerticalAlignment="Center"
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBox x:Name="SearchBox"
+                             Width="180"
+                             VerticalAlignment="Center"
+                             PlaceholderText="搜索日志 (Ctrl+F)"
+                             Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <ComboBox x:Name="LevelBox" Width="110" VerticalAlignment="Center"
                               SelectedValuePath="Content"
                               SelectionChanged="Level_SelectionChanged">
                         <ComboBoxItem Content="debug" />
@@ -36,7 +41,9 @@
                         <toolkit:SegmentedItem Content="暂停" />
                     </toolkit:Segmented>
                     <Button VerticalAlignment="Center"
-                            Command="{x:Bind ViewModel.CopyAllCommand}" Content="复制全部" />
+                            Command="{x:Bind ViewModel.CopyAllCommand}" Content="复制" />
+                    <Button VerticalAlignment="Center"
+                            Click="Export_Click" Content="导出" />
                     <Button VerticalAlignment="Center"
                             Command="{x:Bind ViewModel.ClearCommand}" Content="清空" />
                 </StackPanel>
