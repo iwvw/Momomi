@@ -1043,12 +1043,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         KernelProgress = 0;
         KernelStatusText = "正在下载内核…";
 
-        var wasRunning = false;
+        var stoppedForReplace = false;
         try
         {
-            wasRunning = _host.Core.State == CoreState.Running;
-            if (wasRunning) await _host.Core.StopAsync();
-
             var target = LatestKernelVersion;
             if (string.IsNullOrEmpty(target) || target == "—")
             {
@@ -1067,13 +1064,30 @@ public sealed partial class SettingsViewModel : ObservableObject
                 KernelStatusText = $"正在下载内核… {p * 100:0}%";
             });
 
-            var ok = await _host.KernelUpdate.DownloadAndInstallAsync(target, progress);
+            // 保持当前内核与代理运行完成所有下载，仅在替换文件瞬间停止并在之后立即拉起。
+            var ok = await _host.KernelUpdate.DownloadAndInstallAsync(
+                target,
+                progress,
+                beforeReplace: async () =>
+                {
+                    if (_host.Core.State == CoreState.Running)
+                    {
+                        await _host.Core.StopAsync().ConfigureAwait(false);
+                        stoppedForReplace = true;
+                    }
+                });
             if (ok)
             {
                 KernelVersion = _host.KernelUpdate.GetInstalledVersion() ?? target;
                 KernelHasUpdate = false;
-                KernelStatusText = $"内核已更新到 {target}，正在准备地理数据…";
 
+                if (stoppedForReplace)
+                {
+                    await _host.Core.StartAsync();
+                    stoppedForReplace = false;
+                }
+
+                KernelStatusText = $"内核已更新到 {target}，正在准备地理数据…";
                 var geodataProgress = new Progress<double>(p =>
                     KernelStatusText = $"正在下载地理数据… {p * 100:0}%");
                 await _host.KernelUpdate.EnsureGeodataAsync(geodataProgress);
@@ -1096,7 +1110,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             KernelProgressVisible = false;
             IsKernelBusy = false;
-            if (wasRunning)
+            if (stoppedForReplace)
             {
                 try { await _host.Core.StartAsync(); } catch { }
             }
@@ -1133,26 +1147,39 @@ public sealed partial class SettingsViewModel : ObservableObject
         KernelProgress = 0;
         KernelStatusText = $"正在下载内核 {target}…";
 
-        var wasRunning = false;
+        var stoppedForReplace = false;
         try
         {
-            wasRunning = _host.Core.State == CoreState.Running;
-            if (wasRunning) await _host.Core.StopAsync();
-
             var progress = new Progress<double>(p =>
             {
                 KernelProgress = p * 100;
                 KernelStatusText = $"正在下载内核… {p * 100:0}%";
             });
 
-            var ok = await _host.KernelUpdate.DownloadAndInstallAsync(target, progress);
+            var ok = await _host.KernelUpdate.DownloadAndInstallAsync(
+                target,
+                progress,
+                beforeReplace: async () =>
+                {
+                    if (_host.Core.State == CoreState.Running)
+                    {
+                        await _host.Core.StopAsync().ConfigureAwait(false);
+                        stoppedForReplace = true;
+                    }
+                });
             if (ok)
             {
                 KernelVersion = _host.KernelUpdate.GetInstalledVersion() ?? target;
                 LatestKernelVersion = target;
                 KernelHasUpdate = false;
-                KernelStatusText = $"内核已更新到 {target}，正在准备地理数据…";
 
+                if (stoppedForReplace)
+                {
+                    await _host.Core.StartAsync();
+                    stoppedForReplace = false;
+                }
+
+                KernelStatusText = $"内核已更新到 {target}，正在准备地理数据…";
                 var geodataProgress = new Progress<double>(p =>
                     KernelStatusText = $"正在下载地理数据… {p * 100:0}%");
                 await _host.KernelUpdate.EnsureGeodataAsync(geodataProgress);
@@ -1175,7 +1202,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             KernelProgressVisible = false;
             IsKernelBusy = false;
-            if (wasRunning)
+            if (stoppedForReplace)
             {
                 try { await _host.Core.StartAsync(); } catch { }
             }

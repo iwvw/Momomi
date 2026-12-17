@@ -1609,6 +1609,7 @@ public sealed partial class MainWindow : Window
             case "traffic": NavigateKeepingNoBackStack(typeof(TrafficPage)); break;
             case "network": NavigateKeepingNoBackStack(typeof(NetworkPage)); break;
             case "logs": NavigateKeepingNoBackStack(typeof(LogsPage)); break;
+            case "about": NavigateKeepingNoBackStack(typeof(AboutPage)); break;
         }
     }
 

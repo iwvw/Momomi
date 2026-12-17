@@ -26,7 +26,7 @@ public interface IKernelUpdateService
     string? GetInstalledVersion();
     Task<KernelUpdateInfo> CheckAsync(string? channel = null, CancellationToken ct = default);
     Task<IReadOnlyList<string>> ListVersionsAsync(CancellationToken ct = default);
-    Task<bool> DownloadAndInstallAsync(string tag, IProgress<double>? progress = null, CancellationToken ct = default);
+    Task<bool> DownloadAndInstallAsync(string tag, IProgress<double>? progress = null, CancellationToken ct = default, Func<Task>? beforeReplace = null);
     Task<bool> EnsureWintunAsync(CancellationToken ct = default);
     Task<bool> EnsureGeodataAsync(IProgress<double>? progress = null, CancellationToken ct = default);
 
@@ -292,7 +292,11 @@ public sealed class KernelUpdateService : IKernelUpdateService
         };
     }
 
-    public async Task<bool> DownloadAndInstallAsync(string tag, IProgress<double>? progress = null, CancellationToken ct = default)
+    public async Task<bool> DownloadAndInstallAsync(
+        string tag,
+        IProgress<double>? progress = null,
+        CancellationToken ct = default,
+        Func<Task>? beforeReplace = null)
     {
         try
         {
@@ -336,6 +340,13 @@ public sealed class KernelUpdateService : IKernelUpdateService
             {
                 try { File.Delete(tempBinary); } catch { }
                 return false;
+            }
+
+            // 下载、校验与解压全部在当前内核和代理保持运行期间完成；
+            // 仅在真正替换可执行文件前的最后一步才回调停止内核，确保下载过程不丢代理。
+            if (beforeReplace is not null)
+            {
+                await beforeReplace().ConfigureAwait(false);
             }
 
             // 先备份旧内核,替换成功后再删备份;失败则回滚,避免「旧内核已删、新内核没装上」。
